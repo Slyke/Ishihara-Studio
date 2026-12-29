@@ -1,6 +1,10 @@
 # Ishihara Studio
 
-Open [index.html](./index.html) in a modern browser. The page contains its own CSS, JavaScript and icons. You can also serve it directly from a GitHub Pages project directory. It needs no npm packages, build step or backend.
+**[Open Ishihara Studio on GitHub Pages](https://slyke.github.io/Ishihara-Studio/)**
+
+Create round or square Ishihara-style plates from text and images, compare color vision simulations, and export PNG or SVG.
+
+To use the generator offline, download [index.html](./index.html) and open it in a modern browser. The file includes its own CSS, JavaScript and icons. It needs no npm packages, build step or backend.
 
 ## Create a plate
 
