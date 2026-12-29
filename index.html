@@ -1,0 +1,2675 @@
+<!doctype html>
+<html lang="en" data-palette="d4rk" data-theme="dark" data-font="system-stack" data-content-width="standard">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ishihara Studio — Color blindness plate generator</title>
+    <meta name="description" content="Create round or square Ishihara-style dot plates from text, silhouettes or contours. Simulate color vision and export PNG or SVG." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='10' r='7' fill='%2398d27c'/%3E%3Ccircle cx='24' cy='12' r='5' fill='%23ff9369'/%3E%3Ccircle cx='19' cy='24' r='7' fill='%2366ad84'/%3E%3Ccircle cx='6' cy='22' r='4' fill='%23f5588a'/%3E%3C/svg%3E" />
+    <script>
+      // Restore only known appearance values before the first paint, including on file://.
+      const appearance = {
+        palette: ["d4rk", "terminal", "bubbly", "paper", "ocean", "retro", "professional", "reference", "contrast", "tron"],
+        theme: ["dark", "light"],
+        font: [
+          "system-stack", "ui-mono", "generic-mono", "sf-mono", "menlo", "monaco",
+          "cascadia-mono", "consolas", "lucida-console", "courier-new", "roboto-mono",
+          "droid-sans-mono", "noto-sans-mono", "ubuntu-mono", "dejavu-sans-mono", "liberation-mono",
+          "system-sans", "segoe-ui", "arial", "verdana", "trebuchet-ms",
+          "system-serif", "georgia", "palatino", "times-new-roman"
+        ],
+        "content-width": ["standard", "min", "1080", "1440", "1920", "full"]
+      };
+
+      try {
+        for (const [name, options] of Object.entries(appearance)) {
+          const value = localStorage.getItem(`d4rk-styleguide-${name}`);
+          if (options.includes(value)) {
+            document.documentElement.setAttribute(`data-${name}`, value);
+          }
+        }
+      } catch {
+        // Local storage can be disabled. The HTML defaults still work.
+      }
+    </script>
+    <style>
+      /* D4rk theme, typography and layout tokens */
+      :root,
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Monaco,
+          "Cascadia Mono", "Cascadia Code", Consolas, "Lucida Console",
+          "Roboto Mono", "Droid Sans Mono", "Noto Sans Mono", "Ubuntu Mono",
+          "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace;
+        --color-bg: #040506;
+        --font-ui: var(--font-mono);
+        --color-bg-elevated: #090b0f;
+        --color-panel: #0c1014;
+        --color-panel-strong: #10161c;
+        --color-border: #202835;
+        --color-border-strong: #364255;
+        --color-text: #eef6ff;
+        --color-text-muted: #a4b0c2;
+        --color-text-faint: #667388;
+        --color-start: #00b6ff;
+        --color-start-soft: rgba(0, 182, 255, 0.2);
+        --color-start-border: rgba(0, 182, 255, 0.62);
+        --color-start-fill: rgba(0, 182, 255, 0.18);
+        --color-start-fill-strong: rgba(0, 182, 255, 0.28);
+        --color-start-ink: #d8f9ff;
+        --color-mid: #39ff79;
+        --color-mid-soft: rgba(57, 255, 121, 0.18);
+        --color-mid-border: rgba(57, 255, 121, 0.62);
+        --color-mid-fill: rgba(57, 255, 121, 0.16);
+        --color-mid-fill-strong: rgba(57, 255, 121, 0.22);
+        --color-mid-ink: #e0ffe8;
+        --color-warning: #ffbc3a;
+        --color-warning-soft: rgba(255, 188, 58, 0.2);
+        --color-warning-border: rgba(255, 188, 58, 0.5);
+        --color-warning-fill: rgba(255, 188, 58, 0.16);
+        --color-warning-fill-strong: rgba(255, 188, 58, 0.24);
+        --color-warning-ink: #fff0d2;
+        --color-danger: #ff1f5a;
+        --color-danger-soft: rgba(255, 31, 90, 0.28);
+        --color-danger-border: rgba(255, 31, 90, 0.72);
+        --color-danger-fill: rgba(255, 31, 90, 0.24);
+        --color-danger-fill-strong: rgba(255, 31, 90, 0.3);
+        --color-danger-ink: #ffe0e8;
+        --color-backdrop: rgba(4, 5, 6, 0.72);
+        --shadow-panel: 0 18px 40px rgba(0, 0, 0, 0.34);
+        --shadow-hover: 0 0 0 1px rgba(0, 182, 255, 0.2);
+        --shadow-focus: 0 0 0 3px rgba(255, 188, 58, 0.28);
+        --color-neutral-fill: rgba(255, 255, 255, 0.02);
+        --color-control-bg: #07090c;
+        --color-control-strong: #11161d;
+        --color-control-top-glint: rgba(255, 255, 255, 0.18);
+        --color-control-bottom-shade: rgba(0, 0, 0, 0.28);
+        --color-control-thumb-border: rgba(255, 255, 255, 0.12);
+        --radius-sm: 0.45rem;
+        --radius-md: 0.8rem;
+        --radius-lg: 1.25rem;
+        --space-1: 0.25rem;
+        --space-2: 0.5rem;
+        --space-3: 0.75rem;
+        --space-4: 1rem;
+        --space-5: 1.5rem;
+        --space-6: 2rem;
+        --space-7: 3rem;
+        --container: 76rem;
+        --content-gutter: 2rem;
+        --content-gutter-mobile: 1rem;
+        --transition: 60ms ease-out;
+      }
+
+      html[data-theme="light"] {
+        color-scheme: light;
+        --color-bg: #eef3f9;
+        --color-bg-elevated: #ffffff;
+        --color-panel: #f8fbff;
+        --color-panel-strong: #edf3fa;
+        --color-border: #c8d4e3;
+        --color-border-strong: #a6b6c9;
+        --color-text: #132237;
+        --color-text-muted: #465a73;
+        --color-text-faint: #72839b;
+        --color-start: #007edb;
+        --color-start-soft: rgba(0, 126, 219, 0.12);
+        --color-start-border: rgba(0, 126, 219, 0.36);
+        --color-start-fill: rgba(0, 126, 219, 0.1);
+        --color-start-fill-strong: rgba(0, 126, 219, 0.16);
+        --color-start-ink: #005589;
+        --color-mid: #12b84b;
+        --color-mid-soft: rgba(18, 184, 75, 0.12);
+        --color-mid-border: rgba(18, 184, 75, 0.36);
+        --color-mid-fill: rgba(18, 184, 75, 0.1);
+        --color-mid-fill-strong: rgba(18, 184, 75, 0.15);
+        --color-mid-ink: #0c6b2e;
+        --color-warning: #cc7a00;
+        --color-warning-soft: rgba(204, 122, 0, 0.14);
+        --color-warning-border: rgba(204, 122, 0, 0.36);
+        --color-warning-fill: rgba(204, 122, 0, 0.12);
+        --color-warning-fill-strong: rgba(204, 122, 0, 0.16);
+        --color-warning-ink: #8a5800;
+        --color-danger: #cc1f4d;
+        --color-danger-soft: rgba(204, 31, 77, 0.16);
+        --color-danger-border: rgba(204, 31, 77, 0.38);
+        --color-danger-fill: rgba(204, 31, 77, 0.14);
+        --color-danger-fill-strong: rgba(204, 31, 77, 0.2);
+        --color-danger-ink: #91153a;
+        --color-backdrop: rgba(19, 34, 55, 0.34);
+        --shadow-panel: 0 12px 28px rgba(16, 32, 55, 0.08);
+        --shadow-hover: 0 0 0 1px rgba(0, 126, 219, 0.14);
+        --shadow-focus: 0 0 0 3px rgba(204, 122, 0, 0.2);
+        --color-neutral-fill: rgba(16, 32, 55, 0.04);
+        --color-control-bg: #ffffff;
+        --color-control-strong: #dce6f1;
+        --color-control-top-glint: rgba(255, 255, 255, 0.94);
+        --color-control-bottom-shade: rgba(82, 103, 128, 0.22);
+        --color-control-thumb-border: rgba(16, 32, 55, 0.16);
+      }
+
+      /* Theme families layer over the existing light/dark semantic tones. */
+      html:is([data-palette="terminal"], [data-palette="bubbly"], [data-palette="paper"], [data-palette="ocean"], [data-palette="retro"], [data-palette="professional"], [data-palette="reference"], [data-palette="contrast"], [data-palette="tron"]) {
+        --color-control-bg: var(--color-bg-elevated);
+        --color-control-strong: var(--color-panel-strong);
+      }
+
+      /* Terminal: Phosphor greens, crisp edges, and flat console surfaces. */
+      html[data-palette="terminal"] {
+        --radius-sm: 0;
+        --radius-md: 0.15rem;
+        --radius-lg: 0.25rem;
+        --shadow-panel: none;
+      }
+
+      html[data-palette="terminal"][data-theme="dark"] {
+        --color-bg: #050b08;
+        --color-bg-elevated: #0a1510;
+        --color-panel: #0b1912;
+        --color-panel-strong: #10251a;
+        --color-border: #2a513a;
+        --color-border-strong: #477b57;
+        --color-text: #dcffe5;
+        --color-text-muted: #a5c9af;
+        --color-text-faint: #86ac91;
+      }
+
+      html[data-palette="terminal"][data-theme="light"] {
+        --color-bg: #e5eee5;
+        --color-bg-elevated: #f6fff5;
+        --color-panel: #f0f8ed;
+        --color-panel-strong: #deebdc;
+        --color-border: #aec8ad;
+        --color-border-strong: #719570;
+        --color-text: #17361f;
+        --color-text-muted: #395c40;
+        --color-text-faint: #526c54;
+      }
+
+      /* Bubbly: Lilac and rose surfaces with generous, rounded corners. */
+      html[data-palette="bubbly"] {
+        --radius-sm: 0.85rem;
+        --radius-md: 1.5rem;
+        --radius-lg: 2rem;
+        --shadow-panel: 0 12px 28px var(--color-neutral-fill);
+      }
+
+      html[data-palette="bubbly"][data-theme="dark"] {
+        --color-bg: #1b1427;
+        --color-bg-elevated: #2b203b;
+        --color-panel: #251c34;
+        --color-panel-strong: #392b4b;
+        --color-border: #514163;
+        --color-border-strong: #756089;
+        --color-text: #fff1fc;
+        --color-text-muted: #d8bedf;
+        --color-text-faint: #b59ec4;
+      }
+
+      html[data-palette="bubbly"][data-theme="light"] {
+        --color-bg: #f7edf9;
+        --color-bg-elevated: #fffbff;
+        --color-panel: #fff7fd;
+        --color-panel-strong: #f0e0f4;
+        --color-border: #d9c1e0;
+        --color-border-strong: #ac85ba;
+        --color-text: #40214e;
+        --color-text-muted: #735880;
+        --color-text-faint: #80658d;
+      }
+
+      /* Paper: Warm parchment, quiet ink, and understated, square-edged surfaces. */
+      html[data-palette="paper"] {
+        --radius-sm: 0.15rem;
+        --radius-md: 0.3rem;
+        --radius-lg: 0.45rem;
+        --shadow-panel: none;
+      }
+
+      html[data-palette="paper"][data-theme="dark"] {
+        --color-bg: #1d1b18;
+        --color-bg-elevated: #282520;
+        --color-panel: #24211d;
+        --color-panel-strong: #302c26;
+        --color-border: #494239;
+        --color-border-strong: #776b5c;
+        --color-text: #f5ecd9;
+        --color-text-muted: #c6bba7;
+        --color-text-faint: #b0a18a;
+      }
+
+      html[data-palette="paper"][data-theme="light"] {
+        --color-bg: #eee8db;
+        --color-bg-elevated: #fffdf5;
+        --color-panel: #f8f3e8;
+        --color-panel-strong: #e9e1d1;
+        --color-border: #cfc4b1;
+        --color-border-strong: #a39379;
+        --color-text: #322d25;
+        --color-text-muted: #63594a;
+        --color-text-faint: #776a55;
+      }
+
+      /* Ocean: Deep navy, sea-glass surfaces, and gently rounded edges. */
+      html[data-palette="ocean"] {
+        --radius-sm: 0.5rem;
+        --radius-md: 0.9rem;
+        --radius-lg: 1.5rem;
+        --shadow-panel: 0 12px 28px var(--color-neutral-fill);
+      }
+
+      html[data-palette="ocean"][data-theme="dark"] {
+        --color-bg: #061922;
+        --color-bg-elevated: #0b2632;
+        --color-panel: #0a222d;
+        --color-panel-strong: #103340;
+        --color-border: #235565;
+        --color-border-strong: #3f7b8b;
+        --color-text: #e2f8fa;
+        --color-text-muted: #aacdd5;
+        --color-text-faint: #82adb9;
+      }
+
+      html[data-palette="ocean"][data-theme="light"] {
+        --color-bg: #e7f3f5;
+        --color-bg-elevated: #f7feff;
+        --color-panel: #effbfc;
+        --color-panel-strong: #d9edf0;
+        --color-border: #adced5;
+        --color-border-strong: #709fa9;
+        --color-text: #163d47;
+        --color-text-muted: #426772;
+        --color-text-faint: #557983;
+      }
+
+      /* Retro: Warm arcade tones, squared corners, and crisp offset panel shadows. */
+      html[data-palette="retro"] {
+        --radius-sm: 0;
+        --radius-md: 0;
+        --radius-lg: 0;
+        --shadow-panel: 4px 4px 0 var(--color-border-strong);
+      }
+
+      html[data-palette="retro"][data-theme="dark"] {
+        --color-bg: #211811;
+        --color-bg-elevated: #302319;
+        --color-panel: #2a1e15;
+        --color-panel-strong: #3c2b1c;
+        --color-border: #6b4c30;
+        --color-border-strong: #a77949;
+        --color-text: #ffedce;
+        --color-text-muted: #dfbf91;
+        --color-text-faint: #c5a273;
+      }
+
+      html[data-palette="retro"][data-theme="light"] {
+        --color-bg: #f3dfb7;
+        --color-bg-elevated: #fff4d8;
+        --color-panel: #ffedc7;
+        --color-panel-strong: #ecd2a0;
+        --color-border: #c6a270;
+        --color-border-strong: #99703d;
+        --color-text: #422f1c;
+        --color-text-muted: #715333;
+        --color-text-faint: #80623e;
+      }
+
+      /* Professional: Windows-inspired neutral surfaces, compact corners, subtle elevation, and clear blue accents. */
+      html[data-palette="professional"] {
+        --radius-sm: 0.2rem;
+        --radius-md: 0.3rem;
+        --radius-lg: 0.5rem;
+        --shadow-panel: 0 2px 8px rgba(0, 0, 0, 0.12);
+        --shadow-hover: 0 0 0 1px var(--color-start-soft);
+      }
+
+      html[data-palette="professional"][data-theme="dark"] {
+        --color-bg: #202020;
+        --color-bg-elevated: #323232;
+        --color-panel: #282828;
+        --color-panel-strong: #383838;
+        --color-border: #454545;
+        --color-border-strong: #666666;
+        --color-text: #f5f5f5;
+        --color-text-muted: #d1d1d1;
+        --color-text-faint: #aaaaaa;
+        --color-start: #60cdff;
+        --color-start-soft: rgba(96, 205, 255, 0.16);
+        --color-start-border: rgba(96, 205, 255, 0.55);
+        --color-start-fill: rgba(96, 205, 255, 0.12);
+        --color-start-fill-strong: rgba(96, 205, 255, 0.2);
+        --color-start-ink: #c4edff;
+      }
+
+      html[data-palette="professional"][data-theme="light"] {
+        --color-bg: #f3f3f3;
+        --color-bg-elevated: #ffffff;
+        --color-panel: #fafafa;
+        --color-panel-strong: #eeeeee;
+        --color-border: #d6d6d6;
+        --color-border-strong: #a6a6a6;
+        --color-text: #1b1b1b;
+        --color-text-muted: #525252;
+        --color-text-faint: #707070;
+        --color-start: #0f6cbd;
+        --color-start-soft: rgba(15, 108, 189, 0.1);
+        --color-start-border: rgba(15, 108, 189, 0.4);
+        --color-start-fill: rgba(15, 108, 189, 0.08);
+        --color-start-fill-strong: rgba(15, 108, 189, 0.14);
+        --color-start-ink: #0f548c;
+      }
+
+      /* Imported kiosk palettes retain the guide's semantic roles and interactions. */
+      html:is([data-palette="reference"], [data-palette="contrast"], [data-palette="tron"]) {
+        --shadow-panel: none;
+        --shadow-hover: 0 0 0 1px var(--color-start-soft);
+        --shadow-focus: 0 0 0 3px var(--color-warning-soft);
+      }
+
+      html:is([data-palette="reference"], [data-palette="contrast"], [data-palette="tron"])[data-theme="dark"] {
+        --color-start-soft: color-mix(in srgb, var(--color-start) 18%, transparent);
+        --color-start-border: color-mix(in srgb, var(--color-start) 62%, transparent);
+        --color-start-fill: color-mix(in srgb, var(--color-start) 16%, transparent);
+        --color-start-fill-strong: color-mix(in srgb, var(--color-start) 24%, transparent);
+        --color-mid-soft: color-mix(in srgb, var(--color-mid) 18%, transparent);
+        --color-mid-border: color-mix(in srgb, var(--color-mid) 62%, transparent);
+        --color-mid-fill: color-mix(in srgb, var(--color-mid) 16%, transparent);
+        --color-mid-fill-strong: color-mix(in srgb, var(--color-mid) 24%, transparent);
+        --color-warning-soft: color-mix(in srgb, var(--color-warning) 18%, transparent);
+        --color-warning-border: color-mix(in srgb, var(--color-warning) 62%, transparent);
+        --color-warning-fill: color-mix(in srgb, var(--color-warning) 16%, transparent);
+        --color-warning-fill-strong: color-mix(in srgb, var(--color-warning) 24%, transparent);
+        --color-danger-soft: color-mix(in srgb, var(--color-danger) 18%, transparent);
+        --color-danger-border: color-mix(in srgb, var(--color-danger) 62%, transparent);
+        --color-danger-fill: color-mix(in srgb, var(--color-danger) 16%, transparent);
+        --color-danger-fill-strong: color-mix(in srgb, var(--color-danger) 24%, transparent);
+      }
+
+      html:is([data-palette="reference"], [data-palette="contrast"], [data-palette="tron"])[data-theme="light"] {
+        --color-start-soft: color-mix(in srgb, var(--color-start) 10%, transparent);
+        --color-start-border: color-mix(in srgb, var(--color-start) 40%, transparent);
+        --color-start-fill: color-mix(in srgb, var(--color-start) 8%, transparent);
+        --color-start-fill-strong: color-mix(in srgb, var(--color-start) 14%, transparent);
+        --color-mid-soft: color-mix(in srgb, var(--color-mid) 10%, transparent);
+        --color-mid-border: color-mix(in srgb, var(--color-mid) 40%, transparent);
+        --color-mid-fill: color-mix(in srgb, var(--color-mid) 8%, transparent);
+        --color-mid-fill-strong: color-mix(in srgb, var(--color-mid) 14%, transparent);
+        --color-warning-soft: color-mix(in srgb, var(--color-warning) 10%, transparent);
+        --color-warning-border: color-mix(in srgb, var(--color-warning) 40%, transparent);
+        --color-warning-fill: color-mix(in srgb, var(--color-warning) 8%, transparent);
+        --color-warning-fill-strong: color-mix(in srgb, var(--color-warning) 14%, transparent);
+        --color-danger-soft: color-mix(in srgb, var(--color-danger) 10%, transparent);
+        --color-danger-border: color-mix(in srgb, var(--color-danger) 40%, transparent);
+        --color-danger-fill: color-mix(in srgb, var(--color-danger) 8%, transparent);
+        --color-danger-fill-strong: color-mix(in srgb, var(--color-danger) 14%, transparent);
+      }
+
+      /* Reference: The kiosk's slate surfaces and bright blue, green, orange, and red status palette. */
+      html[data-palette="reference"] {
+        --radius-sm: 6px;
+        --radius-md: 6px;
+        --radius-lg: 6px;
+      }
+
+      html[data-palette="reference"][data-theme="dark"] {
+        --color-bg: #0b1216;
+        --color-bg-elevated: #19242b;
+        --color-panel: #121e24;
+        --color-panel-strong: #19262d;
+        --color-border: #334750;
+        --color-border-strong: #536d7a;
+        --color-text: #edf5f8;
+        --color-text-muted: #a3bac6;
+        --color-text-faint: #91a9b5;
+        --color-backdrop: #04090dc4;
+        --color-start: #50c7ff;
+        --color-mid: #39ff79;
+        --color-warning: #ff9a3d;
+        --color-danger: #ff6262;
+        --color-start-ink: #65c5ff;
+        --color-mid-ink: #65ff91;
+        --color-warning-ink: #ffac5c;
+        --color-danger-ink: #ff7777;
+      }
+
+      html[data-palette="reference"][data-theme="light"] {
+        --color-bg: #e8eff2;
+        --color-bg-elevated: #ffffff;
+        --color-panel: #f5f9fb;
+        --color-panel-strong: #dce7ed;
+        --color-border: #b4c7d1;
+        --color-border-strong: #698593;
+        --color-text: #132b38;
+        --color-text-muted: #405b6b;
+        --color-text-faint: #506d7d;
+        --color-backdrop: #132b3870;
+        --color-start: #006eaa;
+        --color-mid: #087a32;
+        --color-warning: #a34a00;
+        --color-danger: #b51e2b;
+        --color-start-ink: #004f7d;
+        --color-mid-ink: #075e28;
+        --color-warning-ink: #743400;
+        --color-danger-ink: #891622;
+      }
+
+      /* High contrast: The kiosk's near-black surfaces, white borders, and vivid status colors, with a crisp white light counterpart. */
+      html[data-palette="contrast"] {
+        --radius-sm: 6px;
+        --radius-md: 6px;
+        --radius-lg: 6px;
+      }
+
+      html[data-palette="contrast"][data-theme="dark"] {
+        --color-bg: #000000;
+        --color-bg-elevated: #000000;
+        --color-panel: #090909;
+        --color-panel-strong: #181818;
+        --color-border: #888888;
+        --color-border-strong: #ffffff;
+        --color-text: #ffffff;
+        --color-text-muted: #dedede;
+        --color-text-faint: #dedede;
+        --color-backdrop: #000000d9;
+        --color-start: #75d7ff;
+        --color-mid: #3dff77;
+        --color-warning: #ff982f;
+        --color-danger: #ff7575;
+        --color-start-ink: #78cfff;
+        --color-mid-ink: #51ff88;
+        --color-warning-ink: #ff982f;
+        --color-danger-ink: #ff8585;
+      }
+
+      html[data-palette="contrast"][data-theme="light"] {
+        --color-bg: #ffffff;
+        --color-bg-elevated: #ffffff;
+        --color-panel: #ffffff;
+        --color-panel-strong: #eeeeee;
+        --color-border: #595959;
+        --color-border-strong: #000000;
+        --color-text: #000000;
+        --color-text-muted: #222222;
+        --color-text-faint: #333333;
+        --color-backdrop: #00000099;
+        --color-start: #004b76;
+        --color-mid: #005c1b;
+        --color-warning: #813500;
+        --color-danger: #950c19;
+        --color-start-ink: #003957;
+        --color-mid-ink: #004015;
+        --color-warning-ink: #642900;
+        --color-danger-ink: #730914;
+      }
+
+      /* Tron: The kiosk's midnight panels, cyan borders, bright status colors, and sharp two-pixel corners. */
+      html[data-palette="tron"] {
+        --radius-sm: 2px;
+        --radius-md: 2px;
+        --radius-lg: 2px;
+      }
+
+      html[data-palette="tron"][data-theme="dark"] {
+        --color-bg: #020b12;
+        --color-bg-elevated: #04111b;
+        --color-panel: #071923;
+        --color-panel-strong: #0b2634;
+        --color-border: #125269;
+        --color-border-strong: #22c9ed;
+        --color-text: #e5fbff;
+        --color-text-muted: #a3c6d2;
+        --color-text-faint: #85b3c3;
+        --color-backdrop: #020b12cc;
+        --color-start: #00dcff;
+        --color-mid: #00ff66;
+        --color-warning: #ff9933;
+        --color-danger: #ff5555;
+        --color-start-ink: #50bdff;
+        --color-mid-ink: #00ff66;
+        --color-warning-ink: #ff9933;
+        --color-danger-ink: #ff7171;
+      }
+
+      html[data-palette="tron"][data-theme="light"] {
+        --color-bg: #e9faff;
+        --color-bg-elevated: #ffffff;
+        --color-panel: #f5fdff;
+        --color-panel-strong: #d7f2fa;
+        --color-border: #70a8ba;
+        --color-border-strong: #007b98;
+        --color-text: #082b3a;
+        --color-text-muted: #355e70;
+        --color-text-faint: #476f80;
+        --color-backdrop: #082b3870;
+        --color-start: #006f88;
+        --color-mid: #007c38;
+        --color-warning: #a64a00;
+        --color-danger: #bc2626;
+        --color-start-ink: #00556b;
+        --color-mid-ink: #005e2a;
+        --color-warning-ink: #7a3600;
+        --color-danger-ink: #921b1b;
+      }
+
+      html[data-font="system-stack"] {
+        --font-ui: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Monaco,
+          "Cascadia Mono", "Cascadia Code", Consolas, "Lucida Console",
+          "Roboto Mono", "Droid Sans Mono", "Noto Sans Mono", "Ubuntu Mono",
+          "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace;
+      }
+
+      html[data-font="ui-mono"] {
+        --font-ui: ui-monospace, monospace;
+      }
+
+      html[data-font="generic-mono"] {
+        --font-ui: monospace;
+      }
+
+      html[data-font="sf-mono"] {
+        --font-ui: "SF Mono", "SFMono-Regular", Menlo, Monaco, monospace;
+      }
+
+      html[data-font="menlo"] {
+        --font-ui: Menlo, "SF Mono", "SFMono-Regular", Monaco, monospace;
+      }
+
+      html[data-font="monaco"] {
+        --font-ui: Monaco, Menlo, "SF Mono", "SFMono-Regular", monospace;
+      }
+
+      html[data-font="cascadia-mono"] {
+        --font-ui: "Cascadia Mono", "Cascadia Code", Consolas, "Lucida Console",
+          monospace;
+      }
+
+      html[data-font="consolas"] {
+        --font-ui: Consolas, "Lucida Console", "Courier New", monospace;
+      }
+
+      html[data-font="lucida-console"] {
+        --font-ui: "Lucida Console", Consolas, "Courier New", monospace;
+      }
+
+      html[data-font="courier-new"] {
+        --font-ui: "Courier New", Courier, monospace;
+      }
+
+      html[data-font="roboto-mono"] {
+        --font-ui: "Roboto Mono", "Droid Sans Mono", "Noto Sans Mono", monospace;
+      }
+
+      html[data-font="droid-sans-mono"] {
+        --font-ui: "Droid Sans Mono", "Roboto Mono", "Noto Sans Mono", monospace;
+      }
+
+      html[data-font="noto-sans-mono"] {
+        --font-ui: "Noto Sans Mono", "Roboto Mono", "Droid Sans Mono", monospace;
+      }
+
+      html[data-font="ubuntu-mono"] {
+        --font-ui: "Ubuntu Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+      }
+
+      html[data-font="dejavu-sans-mono"] {
+        --font-ui: "DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono",
+          monospace;
+      }
+
+      html[data-font="liberation-mono"] {
+        --font-ui: "Liberation Mono", "DejaVu Sans Mono", "Ubuntu Mono",
+          monospace;
+      }
+
+      html[data-font="system-sans"] {
+        --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      }
+
+      html[data-font="segoe-ui"] {
+        --font-ui: "Segoe UI", Arial, sans-serif;
+      }
+
+      html[data-font="arial"] {
+        --font-ui: Arial, Helvetica, sans-serif;
+      }
+
+      html[data-font="verdana"] {
+        --font-ui: Verdana, Geneva, sans-serif;
+      }
+
+      html[data-font="trebuchet-ms"] {
+        --font-ui: "Trebuchet MS", Arial, sans-serif;
+      }
+
+      html[data-font="system-serif"] {
+        --font-ui: ui-serif, Georgia, "Times New Roman", serif;
+      }
+
+      html[data-font="georgia"] {
+        --font-ui: Georgia, "Times New Roman", serif;
+      }
+
+      html[data-font="palatino"] {
+        --font-ui: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      }
+
+      html[data-font="times-new-roman"] {
+        --font-ui: "Times New Roman", Times, serif;
+      }
+
+      html[data-content-width="min"] {
+        --container: 48rem;
+      }
+
+      html[data-content-width="1080"] {
+        --container: 1080px;
+      }
+
+      html[data-content-width="standard"] {
+        --container: 76rem;
+      }
+
+      html[data-content-width="1440"] {
+        --container: 1440px;
+      }
+
+      html[data-content-width="1920"] {
+        --container: 1920px;
+      }
+
+      html[data-content-width="full"] {
+        --container: 100%;
+        --content-gutter: 0rem;
+        --content-gutter-mobile: 0rem;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        font-family: var(--font-ui);
+        background: var(--color-bg);
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: inherit;
+        color: var(--color-text);
+        background: var(--color-bg);
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      button,
+      input,
+      select,
+      textarea,
+      progress,
+      meter,
+      dialog {
+        font: inherit;
+      }
+
+      [hidden], .symbols { display: none !important; }
+      ::selection { background: var(--color-start); color: var(--color-bg); }
+
+      body {
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+
+      h1, h2, h3, p { margin: 0; }
+
+      svg {
+        display: block;
+        width: 1.2rem;
+        height: 1.2rem;
+        flex-shrink: 0;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+        fill: none;
+      }
+
+      .shell {
+        max-width: var(--container);
+        width: calc(100% - 2 * var(--content-gutter));
+        margin-inline: auto;
+        container-type: inline-size;
+      }
+
+      .row, .actions, h1, h2, footer p, .check, .severity, .live {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+
+      .row { justify-content: space-between; }
+      .actions { gap: var(--space-3); }
+      .masthead { border-bottom: 1px solid var(--color-border); }
+      .masthead .shell { min-height: clamp(4.5rem, 10vh, 6rem); }
+
+      h1 {
+        font-size: clamp(1.15rem, 2.2vw, 1.7rem);
+        line-height: 1.2;
+        letter-spacing: -0.055em;
+        gap: var(--space-3);
+      }
+
+      h2 {
+        font-size: 1.24rem;
+        letter-spacing: -0.04em;
+        line-height: 1.2;
+        gap: 0.65rem;
+      }
+
+      h2 svg { width: 1.35rem; height: 1.35rem; }
+      .brand-accent, h2 svg { color: var(--color-start); }
+      .logo { width: 1.62em; height: 1.62em; stroke: none; }
+
+      main {
+        --outer-gap: clamp(1rem, 3.5vh, 2rem);
+        padding-block: var(--outer-gap) var(--space-4);
+      }
+
+      .workspace {
+        display: grid;
+        gap: var(--space-5);
+        grid-template-columns: minmax(0, 1fr) clamp(22.5rem, 34%, 28rem);
+        align-items: start;
+      }
+
+      .panel, dialog {
+        background: var(--color-panel);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-panel);
+        color: var(--color-text);
+        min-width: 0;
+      }
+
+      .panel {
+        padding: clamp(1.25rem, 2.4cqw, 2rem);
+        min-height: clamp(40rem, calc(90svh - var(--outer-gap) - 4.25rem), 50rem);
+      }
+
+      .settings {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: clamp(0.9rem, calc(7vh - 2.9rem), 1.6rem);
+      }
+
+      .settings > .row:first-child { margin-block: -0.25rem 0; }
+      .group, .field { display: grid; gap: var(--space-2); min-width: 0; }
+      .group { gap: var(--space-3); }
+      .field .row { min-height: 1.25rem; }
+      .hint, .error { font-size: 0.875rem; color: var(--color-text-muted); }
+      .error { color: var(--color-danger-ink); background: var(--color-danger-fill); padding: 0.75rem; border-radius: var(--radius-sm); }
+
+      .caption {
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1.2;
+        color: var(--color-text-muted);
+        letter-spacing: 0.12em;
+      }
+
+      .live::before {
+        content: "";
+        width: 0.5rem;
+        height: 0.5rem;
+        background: var(--color-mid);
+        border-radius: 50%;
+      }
+
+      /* Pressable controls */
+      button, input, select, textarea {
+        color: inherit;
+        font-size: 0.93rem;
+        line-height: 1.25;
+        min-width: 0;
+        transition: color var(--transition), background-color var(--transition), border-color var(--transition),
+          box-shadow var(--transition), transform var(--transition);
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2);
+        padding: 0.45rem 0.75rem 0.4rem;
+        min-height: 2.35rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        background: var(--color-panel-strong);
+        border: solid var(--color-border-strong);
+        border-width: 1px 1px 0.2rem;
+        border-radius: var(--radius-md);
+        box-shadow: inset 0 1px var(--color-control-top-glint), inset 0 -1px var(--color-control-bottom-shade);
+      }
+
+      .actions button, button.quiet, .views button { font-size: 0.9rem; }
+      .actions button, button.quiet { color: var(--color-text-muted); }
+      button.quiet { background: transparent; border-color: transparent; box-shadow: none; padding-inline: 0.35rem; }
+      button.quiet svg { width: 1.1rem; height: 1.1rem; }
+      .icon { width: 2.5rem; padding-inline: 0; }
+      .exports {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-3);
+        margin-top: 0.4rem;
+      }
+
+      .exports button {
+        min-height: 3.1rem;
+        padding-inline: 0.35rem;
+        font-size: clamp(0.78rem, 1.35cqw, 0.97rem);
+      }
+
+      .primary {
+        background: var(--color-start-fill-strong);
+        border-color: var(--color-start-border);
+        color: var(--color-start-ink);
+      }
+
+      .exports svg { width: 1.25rem; height: 1.25rem; }
+
+      button:enabled:hover, #upload-image.dragging {
+        color: var(--color-start-ink);
+        background: var(--color-start-soft);
+        border-color: var(--color-start);
+        transform: translateY(-0.06rem);
+      }
+
+      button.quiet:hover { border-color: transparent; background: none; color: var(--color-start); }
+      button:enabled:active { transform: translateY(0.16rem); border-color: var(--color-mid); }
+
+      button:disabled {
+        border-style: dashed;
+        opacity: 0.42;
+        filter: saturate(0.15);
+        box-shadow: none;
+        cursor: not-allowed;
+      }
+
+      :focus-visible { outline: 2px solid var(--color-warning); outline-offset: 3px; }
+
+      .choices {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: var(--space-2);
+      }
+
+      .choices button {
+        min-height: 2.75rem;
+        padding: 0.65rem 0.55rem 0.55rem;
+        color: var(--color-text-muted);
+        border-bottom-width: 0.24rem;
+      }
+
+      button:is([aria-selected="true"], [aria-pressed="true"]) {
+        background-color: var(--color-mid-fill);
+        border-color: var(--color-mid-border);
+        color: var(--color-mid-ink);
+        border-width: 0.24rem 1px 1px;
+        box-shadow: inset 0 1px var(--color-control-bottom-shade);
+      }
+
+      button:is([aria-selected="true"], [aria-pressed="true"]) svg { color: var(--color-mid); }
+      [data-theme="light"] button:is([aria-selected="true"], [aria-pressed="true"]) svg { color: var(--color-mid-ink); }
+
+      /* Text, image and palette inputs */
+      input[type="text"], textarea, select, #upload-image {
+        padding: 0.8rem 0.9rem;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+        background: var(--color-control-bg);
+        width: 100%;
+        min-height: 2.9rem;
+      }
+
+      select {
+        cursor: pointer;
+        transition: border-color var(--transition), box-shadow var(--transition);
+      }
+
+      select:active:not(:focus-visible), input[type="text"]:hover, textarea:hover {
+        border-color: var(--color-start);
+        box-shadow: var(--shadow-hover);
+      }
+
+      select:focus-visible, input[type="text"]:focus-visible, textarea:focus-visible {
+        border-color: var(--color-warning);
+        outline: 0;
+        box-shadow: var(--shadow-focus);
+      }
+
+      .entry, .vision-select { position: relative; }
+      #message { font-size: 1.15rem; font-weight: 700; padding-right: 5rem; }
+      input::placeholder, textarea::placeholder { font-weight: 400; color: var(--color-text-faint); }
+
+      .entry textarea {
+        display: block;
+        min-height: 3.75rem;
+        padding-bottom: 0.25rem;
+        border: 0;
+        resize: vertical;
+        line-height: 1.35;
+      }
+
+      .entry .counter {
+        color: var(--color-text-muted);
+        font-size: 0.8rem;
+        position: absolute;
+        right: var(--space-4);
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+      }
+
+      .entry:has(textarea:not([hidden])) {
+        background: var(--color-control-bg);
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+      }
+
+      .entry:has(textarea:hover) { border-color: var(--color-start); }
+      .entry:has(textarea:focus-visible) {
+        border-color: var(--color-warning);
+        box-shadow: var(--shadow-focus);
+      }
+
+      .entry textarea:is(:hover, :focus-visible) { box-shadow: none; }
+      .entry:has(textarea:not([hidden])) .counter {
+        position: static;
+        display: block;
+        text-align: right;
+        padding: 0.1rem 0.9rem 0.35rem;
+        transform: none;
+      }
+
+      .shape-options { gap: var(--space-4); }
+      .shape-options input { margin: 0; }
+      .auto-size { margin-left: auto; font-size: 0.8rem; color: var(--color-text-muted); }
+      .overlay-controls { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .overlay-controls select { font-size: 0.86rem; padding-inline: 0.55rem; }
+      .overlay-controls .field:last-child { grid-column: 1 / -1; }
+      #overlay { padding-right: 4.5rem; }
+      #upload-image {
+        border-style: dashed;
+        min-height: 4.5rem;
+        box-shadow: none;
+        font-size: 0.88rem;
+      }
+
+      #file-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      #thumbnail { width: 3rem; border-radius: var(--radius-sm); }
+
+      .check { font-size: 0.9rem; cursor: pointer; }
+      .check input { accent-color: var(--color-mid); width: 1.1rem; height: 1.1rem; cursor: pointer; }
+
+      #vision { padding-inline: 3.45rem 2rem; appearance: none; }
+      .vision-select::after {
+        content: "";
+        position: absolute;
+        top: 41%;
+        right: 1.1rem;
+        width: 0.5rem;
+        height: 0.5rem;
+        border: solid var(--color-text-muted);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+        pointer-events: none;
+      }
+      .swatch {
+        display: flex;
+        position: absolute;
+        left: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+      }
+
+      .swatch::before, .swatch::after {
+        content: "";
+        width: 1rem;
+        height: 1rem;
+        border-radius: 50%;
+        background: var(--background-ink);
+      }
+
+      .swatch::after { margin-left: -0.32rem; background: var(--pattern-ink); }
+
+      /* Ranges use a clipped fill behind each native thumb. */
+      output {
+        font-size: 0.88rem;
+        color: var(--color-start);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      [data-theme="light"] output { color: var(--color-start-ink); }
+      input[type="range"] {
+        appearance: none;
+        cursor: pointer;
+        width: 100%;
+        height: 1.4rem;
+        padding: 0;
+        margin: 0;
+        background: transparent;
+        border-radius: 999px;
+      }
+
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 0.5rem;
+        background: var(--color-border-strong);
+        box-shadow: inset var(--fill) 0 var(--color-start);
+        border-radius: 999px;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        height: 1.2rem;
+        width: 1.2rem;
+        border-radius: 50%;
+        border: 1px solid var(--color-control-thumb-border);
+        background: var(--color-start);
+        margin-top: -0.35rem;
+      }
+
+      input[type="range"]::-moz-range-track {
+        height: 0.5rem;
+        border-radius: 999px;
+        background: var(--color-border-strong);
+      }
+
+      input[type="range"]::-moz-range-progress {
+        height: 0.5rem;
+        border-radius: 999px;
+        background: var(--color-start);
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        height: 1.2rem;
+        width: 1.2rem;
+        border-radius: 50%;
+        border: 1px solid var(--color-control-thumb-border);
+        background: var(--color-start);
+      }
+
+      /* Preview */
+      .preview {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: var(--space-4);
+        align-self: stretch;
+        background: var(--color-bg-elevated);
+        padding: clamp(1rem, 2cqw, 1.5rem);
+        position: sticky;
+        top: 1rem;
+        max-height: max(40rem, calc(100svh - 2rem));
+      }
+
+      .tools { min-height: 2.5rem; }
+      .tools .actions { gap: var(--space-2); }
+      .severity { font-size: 0.85rem; color: var(--color-text-muted); max-width: 18rem; min-width: 0; }
+      .severity output { min-width: 4ch; text-align: right; }
+      .severity input { flex: 1; min-width: 3rem; }
+
+      .stage {
+        display: grid;
+        place-items: center;
+        container-type: size;
+        min-height: 0;
+        touch-action: manipulation;
+      }
+
+      .artwork {
+        position: relative;
+        width: min(100cqw, 100cqh);
+        aspect-ratio: 1;
+        user-select: none;
+      }
+
+      .artwork canvas, #divider, #comparison {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        width: 100%;
+      }
+
+      #empty {
+        position: absolute;
+        max-width: 28ch;
+        text-align: center;
+        color: var(--color-text-muted);
+      }
+
+      #simulated { clip-path: inset(0 0 0 var(--split-position, 0%)); }
+      #divider { cursor: ew-resize; }
+      #divider span {
+        width: 2px;
+        height: 100%;
+        background: var(--color-text);
+        box-shadow: 0 0 0 1px var(--color-control-bottom-shade);
+        position: absolute;
+        left: var(--split-position);
+        transform: translateX(-50%);
+        pointer-events: none;
+      }
+
+      #divider span::before {
+        content: "‹ ›";
+        background: var(--color-text);
+        color: var(--color-bg);
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        display: grid;
+        place-items: center;
+        width: 2.4rem;
+        height: 2.4rem;
+        font-size: 1.15rem;
+        font-weight: 700;
+        border-radius: 50%;
+      }
+
+      #comparison { opacity: 0; cursor: inherit; touch-action: pan-y; }
+      #comparison:focus-visible + span::before { outline: 3px solid var(--color-warning); }
+      .views { justify-self: center; width: min(100%, 26rem); }
+
+      footer {
+        font-size: 0.8rem;
+        color: var(--color-text-muted);
+        padding: 1.3rem 0.25rem 0;
+        flex-wrap: wrap;
+      }
+
+      footer svg { width: 1rem; height: 1rem; }
+      .separator { color: var(--color-text-faint); }
+
+      dialog {
+        max-height: 90svh;
+        width: min(36rem, 100% - 2rem);
+        padding: var(--space-5);
+      }
+
+      dialog::backdrop { background: var(--color-backdrop); backdrop-filter: blur(4px); }
+      dialog form { margin-bottom: var(--space-4); }
+      dialog h3 { font-size: 1rem; margin-bottom: 0.35rem; }
+      dialog p { font-size: 0.92rem; color: var(--color-text-muted); }
+      dialog p + h3, dialog p + p { margin-top: var(--space-4); }
+      #preferences { max-width: 29rem; }
+      .appearance-controls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-3); }
+      #preferences > .field { margin-top: var(--space-4); }
+
+      #large {
+        inset: 0;
+        width: 100%;
+        max-width: none;
+        max-height: none;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+      }
+
+      #large .preview {
+        position: static;
+        min-height: 0;
+        max-height: none;
+        height: 100svh;
+        border: 0;
+        border-radius: 0;
+      }
+
+      body:has(dialog[open]) { overflow: hidden; }
+
+      @media (min-width: 801px) and (max-height: 800px) {
+        .masthead .shell { min-height: 4.25rem; }
+        main { --outer-gap: 1.1rem; padding-bottom: 0.7rem; }
+        .panel {
+          padding-block: 1.2rem;
+          min-height: max(37.5rem, calc(100svh - 8.25rem));
+        }
+        .settings { gap: 0.65rem; }
+        .group { gap: 0.6rem; }
+        .exports { margin-top: 0; }
+        .preview { gap: 0.6rem; }
+        footer { padding-top: 0.85rem; }
+      }
+
+      @container (max-width: 56rem) {
+        .workspace { gap: 1rem; grid-template-columns: minmax(0, 1fr) 21rem; }
+        .panel { padding: 1rem; }
+        .views button { font-size: 0.8rem; padding-inline: 0.3rem; gap: 0.4rem; }
+        #shuffle span { display: none; }
+        #shuffle { width: 2.5rem; padding-inline: 0; }
+        #vision { font-size: 0.88rem; }
+      }
+
+      @container (max-width: 48rem) {
+        .workspace { grid-template-columns: minmax(0, 1fr); }
+        .preview {
+          min-height: 0;
+          height: clamp(23rem, calc(100cqw + 8.5rem), 70svh);
+          position: static;
+          gap: var(--space-3);
+        }
+
+        .settings { min-height: 0; gap: var(--space-5); }
+        .settings > .row:first-child { margin-bottom: -0.35rem; }
+        footer { justify-content: center; }
+      }
+
+      @media (max-width: 800px) {
+        .shell { width: calc(100% - 2 * var(--content-gutter-mobile)); }
+        .masthead .shell { min-height: 4.25rem; }
+        main { padding-block: 1rem 1.5rem; }
+        .masthead .actions { gap: 0.5rem; }
+        .masthead .quiet span { display: none; }
+        .masthead .quiet svg { width: 1.25rem; height: 1.25rem; }
+        .masthead .quiet { width: 2.35rem; }
+        .logo { width: 1.8em; height: 1.8em; }
+        h1 { gap: 0.5rem; }
+      }
+
+      @media (max-width: 500px) {
+        .severity { font-size: 0.75rem; gap: 0.35rem; }
+        .severity output { font-size: inherit; }
+        #large #shuffle span { display: none; }
+        .views { gap: 0.35rem; }
+        .views button { display: flex; padding: 0.5rem 0.2rem; font-size: 0.75rem; gap: 0.25rem; }
+        .views svg { width: 1rem; height: 1rem; }
+        footer { font-size: 0.75rem; }
+      }
+
+      @media (max-width: 395px) {
+        .views svg { display: none; }
+        .choices button { padding-inline: 0.2rem; }
+        .settings { gap: 1.1rem; }
+        .shape-options { gap: 0.65rem; }
+        .shape-options .check { font-size: 0.85rem; gap: 0.25rem; }
+        .settings .caption { letter-spacing: 0.08em; }
+        .settings .choices button { font-size: 0.84rem; }
+        .severity label { font-size: 0.7rem; }
+        .tools .actions { gap: 0.25rem; }
+        .masthead .actions { gap: 0; }
+        .masthead h1 { font-size: 1.05rem; }
+        #vision { font-size: 0.8rem; padding-left: 2.65rem; }
+        .swatch { left: 0.55rem; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        :root { --transition: 0s; }
+        button:enabled:is(:hover, :active) { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M9 9a3 3 0 1 1 4.6 2.55c-1.1.63-1.6 1.1-1.6 2.45m0 3h.01" />
+      </symbol>
+      <symbol id="palette" viewBox="0 0 24 24">
+        <path d="M12 2a10 10 0 1 0 0 20c2.6 0 3.9-2 2.6-4.1-.9-1.5-.2-3 1.6-3H18c2.3 0 4-1.6 4-4C22 5.9 17.3 2 12 2Z" />
+        <g stroke-width="3.1"><path d="M7 10h.01m4-3h.01M16 8h.01M6.5 15h.01" /></g>
+      </symbol>
+      <symbol id="shuffle-icon" viewBox="0 0 24 24">
+        <path d="M3 6h2c6 0 7 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.4-1.6 4.8-3.6m4.4-5.1C15.8 7 17 6 19 6h2m-3-3 3 3-3 3" />
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24">
+        <path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="eye" viewBox="0 0 24 24">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="simulation" viewBox="0 0 24 24">
+        <circle cx="9" cy="12" r="7" /><circle cx="15" cy="12" r="7" />
+      </symbol>
+      <symbol id="split" viewBox="0 0 24 24">
+        <path d="M12 2v20M8.5 5h-4A1.5 1.5 0 0 0 3 6.5v11A1.5 1.5 0 0 0 4.5 19h4m7-14h4A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-4" />
+      </symbol>
+      <symbol id="adjust" viewBox="0 0 24 24">
+        <path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9" />
+        <circle cx="8" cy="6" r="2" /><circle cx="16" cy="12" r="2" /><circle cx="10" cy="18" r="2" />
+      </symbol>
+      <symbol id="reset" viewBox="0 0 24 24">
+        <path d="M4 10a8 8 0 1 1 .9 6M4 4v6h6" />
+      </symbol>
+      <symbol id="type" viewBox="0 0 24 24"><path d="M4 8V5h16v3m-8-3v15m-4 0h8" /></symbol>
+      <symbol id="image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <circle cx="8.5" cy="8.5" r="1.6" />
+        <path d="m6 21 10-11 5 5" />
+      </symbol>
+      <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></symbol>
+      <symbol id="reverse" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4" /></symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" /><path d="M12 11v5m0-9h.01" /></symbol>
+      <symbol id="dots" viewBox="0 0 24 24">
+        <path stroke-width="3.5" d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" />
+      </symbol>
+    </svg>
+
+    <header class="masthead">
+      <div class="shell row">
+        <h1>
+          <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+            <g fill="#98cf7a">
+              <circle cx="15" cy="5" r="3.2" /><circle cx="7" cy="12" r="5" />
+              <circle cx="5" cy="27" r="3.7" /><circle cx="19" cy="32" r="3.5" />
+              <circle cx="27" cy="39" r="3.8" /><circle cx="39.5" cy="18" r="3.5" />
+            </g>
+            <g fill="#58bd99">
+              <circle cx="16" cy="13" r="3" /><circle cx="4" cy="20.5" r="2.2" />
+              <circle cx="11" cy="34" r="4.3" /><circle cx="18.5" cy="40" r="2.6" />
+              <circle cx="35.5" cy="34.5" r="3" /><circle cx="30" cy="19" r="3" />
+            </g>
+            <g fill="#ff855e">
+              <circle cx="24" cy="6" r="4.8" /><circle cx="22.5" cy="15" r="2.8" />
+              <circle cx="13.5" cy="22.5" r="5.4" /><circle cx="29" cy="28" r="5.5" />
+              <circle cx="39.5" cy="26" r="3.4" />
+            </g>
+            <g fill="#ffd183">
+              <circle cx="33.5" cy="10.5" r="4.2" /><circle cx="22" cy="23" r="2.4" />
+            </g>
+          </svg>
+          <span>Ishihara <span class="brand-accent">Studio</span></span>
+        </h1>
+        <div class="actions">
+          <button class="quiet" data-dialog="guide" title="How it works" aria-label="How it works">
+            <svg aria-hidden="true"><use href="#help" /></svg><span>How it works</span>
+          </button>
+          <button class="icon" data-dialog="preferences" title="Appearance" aria-label="Appearance">
+            <svg aria-hidden="true"><use href="#palette" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell">
+      <div class="workspace">
+        <section id="preview" class="panel preview" aria-label="Plate preview">
+          <div class="row tools">
+            <span class="caption live" id="live">Live preview</span>
+            <div class="severity" id="severity-field" hidden>
+              <label for="severity">Severity</label>
+              <input type="range" id="severity" min="0" max="100" value="100" />
+              <output for="severity" id="severity-value"></output>
+            </div>
+            <div class="actions">
+              <button id="shuffle" title="Shuffle dots" aria-label="Shuffle dots">
+                <svg aria-hidden="true"><use href="#shuffle-icon" /></svg><span>Shuffle</span>
+              </button>
+              <button class="icon" id="expand-view" title="Expand preview" aria-label="Expand preview">
+                <svg aria-hidden="true"><use href="#expand" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="artwork">
+              <canvas id="plate" width="2048" height="2048" role="img" aria-label="Original dot plate"></canvas>
+              <canvas id="simulated" width="2048" height="2048" role="img" aria-label="Simulated dot plate" hidden></canvas>
+              <div id="divider" hidden>
+                <input type="range" id="comparison" aria-label="Original on the left, simulation on the right" min="0" max="100" value="50" />
+                <span aria-hidden="true"></span>
+              </div>
+            </div>
+            <p id="empty" hidden></p>
+          </div>
+          <div class="choices views" role="group" aria-label="Preview mode">
+            <button data-view="original" aria-pressed="true">
+              <svg aria-hidden="true"><use href="#eye" /></svg>Original
+            </button>
+            <button data-view="simulated" aria-pressed="false">
+              <svg aria-hidden="true"><use href="#simulation" /></svg>Simulated
+            </button>
+            <button data-view="split" aria-pressed="false" title="Drag to compare the original on the left with the simulation on the right">
+              <svg aria-hidden="true"><use href="#split" /></svg>Split
+            </button>
+          </div>
+          <p id="preview-status" class="visually-hidden" role="status"></p>
+        </section>
+
+        <form id="settings" class="panel settings" aria-labelledby="settings-title">
+          <div class="row">
+            <h2 id="settings-title"><svg aria-hidden="true"><use href="#adjust" /></svg>Plate settings</h2>
+            <button type="reset" class="quiet" title="Reset plate settings">
+              <svg aria-hidden="true"><use href="#reset" /></svg>Reset
+            </button>
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="shape-heading">
+            <span class="caption" id="shape-heading">Plate shape</span>
+            <div class="actions shape-options">
+              <label class="check"><input name="shape" type="radio" value="circle" checked />Circle</label>
+              <label class="check"><input name="shape" type="radio" value="square" />Square</label>
+            </div>
+          </div>
+          <div class="group">
+            <span class="caption" id="content-heading">Content</span>
+            <div role="tablist" class="choices" aria-labelledby="content-heading">
+              <button type="button" id="text-tab" role="tab" aria-controls="text-panel" aria-selected="true">
+                <svg aria-hidden="true"><use href="#type" /></svg>Text
+              </button>
+              <button type="button" id="image-tab" role="tab" tabindex="-1" aria-controls="image-panel" aria-selected="false">
+                <svg aria-hidden="true"><use href="#image" /></svg>Image
+              </button>
+            </div>
+            <div id="text-panel" class="entry" role="tabpanel" aria-labelledby="text-tab">
+              <input id="message" type="text" value="74" maxlength="8" placeholder="Enter text" aria-label="Plate text" autocomplete="off" spellcheck="false" />
+              <textarea id="square-message" rows="3" maxlength="144" placeholder="Enter text or paste multiple lines" aria-label="Square plate text" autocomplete="off" spellcheck="false" hidden></textarea>
+              <span id="counter" class="counter" aria-hidden="true"></span>
+            </div>
+            <div class="group" id="image-panel" role="tabpanel" aria-labelledby="image-tab" hidden>
+              <input class="visually-hidden" tabindex="-1" type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml" aria-label="Choose an image" />
+              <button type="button" id="upload-image">
+                <svg aria-hidden="true"><use href="#upload" /></svg>
+                <canvas id="thumbnail" width="144" height="144" hidden aria-hidden="true"></canvas>
+                <span id="file-label">Choose or drop an image</span>
+              </button>
+              <div class="row">
+                <select id="method" aria-label="Image processing">
+                  <option value="binary">Black &amp; white</option>
+                  <option value="contour">Contours</option>
+                </select>
+                <label class="check"><input type="checkbox" id="invert" />Invert</label>
+              </div>
+              <div class="field" id="threshold-field" hidden>
+                <div class="row">
+                  <label for="threshold">Threshold</label>
+                  <output id="threshold-value" for="threshold"></output>
+                </div>
+                <input id="threshold" type="range" min="1" max="99" value="50" />
+              </div>
+              <div class="entry">
+                <input id="overlay" type="text" maxlength="8" placeholder="Add text (optional)" aria-label="Text on image" autocomplete="off" />
+                <textarea id="square-overlay" rows="2" maxlength="144" placeholder="Add text (optional)" aria-label="Text on square image" autocomplete="off" hidden></textarea>
+                <span id="overlay-counter" class="counter" aria-hidden="true"></span>
+              </div>
+              <div id="overlay-fields" class="overlay-controls" hidden>
+                <label class="field">
+                  <span class="caption">Position</span>
+                  <select id="position">
+                    <option value="top">Top</option>
+                    <option value="center">Center</option>
+                    <option value="bottom" selected>Bottom</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="caption">Text effect</span>
+                  <select id="effect">
+                    <option value="contrast">Contrast</option>
+                    <option value="fill">Fill</option>
+                    <option value="cutout">Cut out</option>
+                  </select>
+                </label>
+                <div class="field">
+                  <div class="row">
+                    <label for="text-size">Text size</label>
+                    <output id="text-size-value" for="text-size"></output>
+                  </div>
+                  <input type="range" id="text-size" min="20" max="100" value="80" step="5" />
+                </div>
+              </div>
+              <p class="error" id="image-error" role="alert" hidden></p>
+            </div>
+          </div>
+          <div class="field">
+            <span class="caption" id="mode-heading">Plate mode</span>
+            <div class="choices" role="group" aria-labelledby="mode-heading" aria-describedby="mode-hint">
+              <button type="button" data-mode="standard" aria-pressed="true">
+                <svg aria-hidden="true"><use href="#eye" /></svg>Standard
+              </button>
+              <button type="button" data-mode="reverse" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#reverse" /></svg>Reverse
+              </button>
+            </div>
+            <p class="hint" id="mode-hint"></p>
+          </div>
+          <div class="field">
+            <label class="caption" for="vision">Color blindness type</label>
+            <div class="vision-select">
+              <span class="swatch" aria-hidden="true"></span>
+              <select id="vision">
+                <option value="deutan">Deuteranopia (green)</option>
+                <option value="protan">Protanopia (red)</option>
+                <option value="tritan">Tritanopia (blue)</option>
+                <option value="mono">Achromatopsia (total)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <div class="row">
+              <label class="caption" for="strength">Pattern strength</label>
+              <output for="strength" id="strength-value"></output>
+            </div>
+            <input type="range" min="0" max="100" value="85" id="strength" />
+          </div>
+          <div class="field">
+            <div class="row">
+              <label class="caption" for="scale">Dot size</label>
+              <label class="check auto-size" id="auto-field" hidden><input id="auto" type="checkbox" checked />Auto</label>
+              <output for="scale" id="scale-value"></output>
+            </div>
+            <input type="range" min="50" max="150" value="100" step="5" id="scale" />
+          </div>
+          <div class="exports">
+            <button class="primary" id="save-png" type="button" title="Download the original plate as a 2048 × 2048 PNG">
+              <svg aria-hidden="true"><use href="#download" /></svg>Export PNG
+            </button>
+            <button id="save-svg" type="button" title="Download the original plate as vector circles">
+              <svg aria-hidden="true"><use href="#download" /></svg>Export SVG
+            </button>
+          </div>
+          <p class="error" id="save-error" role="alert" hidden></p>
+        </form>
+      </div>
+      <footer class="row">
+        <p><svg aria-hidden="true"><use href="#info" /></svg>For illustration only. This isn’t a vision test.</p>
+        <p><svg aria-hidden="true"><use href="#dots" /></svg><span id="count"></span><span class="separator">·</span>2048 × 2048 px</p>
+      </footer>
+    </main>
+    <dialog id="large" aria-label="Expanded preview"></dialog>
+    <dialog id="guide" aria-labelledby="guide-heading">
+      <form class="row" method="dialog">
+        <h2 id="guide-heading">How it works</h2>
+        <button class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#close" /></svg></button>
+      </form>
+      <h3>Make a plate</h3>
+      <p>Circles fit up to eight characters. Squares fit up to 144, including line breaks. Auto uses finer dots for longer messages. Move the dot size slider to take control.</p>
+      <h3>Use an image</h3>
+      <p>Use Black &amp; white to fill dark areas or Contours to trace edges. Adjust the threshold to bring out details. Your image stays in this browser.</p>
+      <p>Add text to place letters over the image. Contrast swaps the colors under each letter. Fill adds solid letters. Cut out removes them from a filled shape.</p>
+      <h3>Choose who sees it</h3>
+      <p>Standard uses colors that look similar with the selected type of color blindness. Reverse uses distracting colors that fade in the simulation, leaving a subtler pattern. Try lowering pattern strength if the shape is too obvious.</p>
+      <h3>Check the effect</h3>
+      <p>Simulated approximates the selected vision type. Adjust severity from 0% (original) to 100% (full simulation). In Split, drag the divider to compare the original on the left with the simulation on the right.</p>
+      <p>Shuffle changes the dots. Expand the preview to hide the settings. Both PNG and SVG save the original plate, including the current background.</p>
+      <p class="hint">Perception varies with the viewer and display. Neither mode guarantees who can see the pattern. These plates have no diagnostic use.</p>
+    </dialog>
+    <dialog id="preferences" aria-labelledby="preferences-heading">
+      <form class="row" method="dialog">
+        <h2 id="preferences-heading">Appearance</h2>
+        <button class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#close" /></svg></button>
+      </form>
+      <div class="appearance-controls">
+        <label class="field" for="theme-selector">
+          <span class="caption">Theme</span>
+          <select data-preference="palette" id="theme-selector">
+            <option value="d4rk">D4rk</option>
+            <option value="terminal">Terminal</option>
+            <option value="bubbly">Bubbly</option>
+            <option value="paper">Paper</option>
+            <option value="ocean">Ocean</option>
+            <option value="retro">Retro</option>
+            <option value="professional">Professional</option>
+            <option value="reference">Reference</option>
+            <option value="contrast">High contrast</option>
+            <option value="tron">Tron</option>
+          </select>
+        </label>
+
+        <label class="field" for="mode-selector">
+          <span class="caption">Mode</span>
+          <select data-preference="theme" id="mode-selector">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field" for="font-selector">
+        <span class="caption">Font</span>
+        <select data-preference="font" id="font-selector">
+          <optgroup label="Sans Serif" data-family="Sans serif">
+            <option value="system-sans">System Sans</option>
+            <option value="segoe-ui">Segoe UI</option>
+            <option value="arial">Arial</option>
+            <option value="verdana">Verdana</option>
+            <option value="trebuchet-ms">Trebuchet MS</option>
+          </optgroup>
+          <optgroup label="Serif" data-family="Serif">
+            <option value="system-serif">System Serif</option>
+            <option value="georgia">Georgia</option>
+            <option value="palatino">Palatino</option>
+            <option value="times-new-roman">Times New Roman</option>
+          </optgroup>
+          <optgroup label="Browser / System">
+            <option value="system-stack" selected>System Mono Stack</option>
+            <option value="ui-mono">UI Monospace</option>
+            <option value="generic-mono">Generic Monospace</option>
+          </optgroup>
+          <optgroup label="Apple">
+            <option value="sf-mono">SF Mono / SFMono-Regular</option>
+            <option value="menlo">Menlo</option>
+            <option value="monaco">Monaco</option>
+          </optgroup>
+          <optgroup label="Windows">
+            <option value="cascadia-mono">Cascadia Mono / Code</option>
+            <option value="consolas">Consolas</option>
+            <option value="lucida-console">Lucida Console</option>
+            <option value="courier-new">Courier New</option>
+          </optgroup>
+          <optgroup label="Android / ChromeOS">
+            <option value="roboto-mono">Roboto Mono</option>
+            <option value="droid-sans-mono">Droid Sans Mono</option>
+            <option value="noto-sans-mono">Noto Sans Mono</option>
+          </optgroup>
+          <optgroup label="Linux">
+            <option value="ubuntu-mono">Ubuntu Mono</option>
+            <option value="dejavu-sans-mono">DejaVu Sans Mono</option>
+            <option value="liberation-mono">Liberation Mono</option>
+          </optgroup>
+        </select>
+      </label>
+
+      <label class="field" for="content-width-selector">
+        <span class="caption">Content width</span>
+        <select data-preference="content-width" id="content-width-selector">
+          <option value="min">Narrow reading width</option>
+          <option value="1080">App viewport / 1080px</option>
+          <option value="standard">Standard (1216px)</option>
+          <option value="1440">Wide workspace / 1440px</option>
+          <option value="1920">Large display / 1920px</option>
+          <option value="full">Full browser width</option>
+        </select>
+      </label>
+      <p role="status" id="appearance-status" class="visually-hidden"></p>
+    </dialog>
+    <script>
+      "use strict";
+
+      const interpolate = (template, values, fallback = "") => {
+        const isArr = Array.isArray(values);
+        const pattern = isArr ? /{#([1-9][0-9]*|n)}/g : /{\$([a-zA-Z_][a-zA-Z0-9_]*)}/g;
+
+        let idx = 0;
+
+        return template.replace(pattern, (match, key) => {
+          let val;
+
+          if (isArr) {
+            if (key === "n") {
+              val = values[idx];
+              idx++;
+            } else {
+              val = values[Number.parseInt(key, 10) - 1];
+            }
+          } else {
+            val = values[key];
+          }
+
+          if (val !== undefined) {
+            return val;
+          }
+
+          return fallback === true ? match : fallback;
+        });
+      };
+
+      const byId = id => document.getElementById(id);
+      const settings = byId("settings");
+      const preview = byId("preview");
+      const artwork = preview.querySelector(".artwork");
+      const plate = byId("plate");
+      const simulated = byId("simulated");
+      const resolution = 2048;
+      const message = byId("message");
+      const squareMessage = byId("square-message");
+      const overlay = byId("overlay");
+      const squareOverlay = byId("square-overlay");
+      const textSize = byId("text-size");
+      const position = byId("position");
+      const effect = byId("effect");
+      const auto = byId("auto");
+      const vision = byId("vision");
+      const scale = byId("scale");
+      const strength = byId("strength");
+      const severity = byId("severity");
+      const comparison = byId("comparison");
+      const threshold = byId("threshold");
+      const method = byId("method");
+      const invert = byId("invert");
+      const upload = byId("file");
+      const large = byId("large");
+      const textTab = byId("text-tab");
+      const imageTab = byId("image-tab");
+      const state = {
+        square: false,
+        circleScale: 100,
+        squareScale: 100,
+        mode: "standard",
+        view: "original",
+        source: "text",
+        image: null,
+        loading: false,
+        imageRequest: 0,
+        seed: 74186,
+        dots: [],
+        mask: null
+      };
+
+      // Viénot (1999) for red/green and the two Brettel (1997) planes for blue.
+      // Linear sRGB coefficients from https://daltonlens.org/cvd-simulation-svg-filters/.
+      // Each axis follows a confusion line. Moving along it leaves the projection unchanged.
+      const models = {
+        deutan: {
+          axis: [1, -0.29031 / 0.70969, 0.02197 / 0.70969],
+          channel: 0,
+          samples: [
+            [0x66ad84, 245], [0x90c36b, 255], [0xa8d692, 255], [0x65bb90, 255],
+            [0xb8d572, 255], [0x88bd6b, 254], [0xb6dd92, 255], [0x6d9c50, 225],
+            [0xbecf6c, 255], [0x59a565, 230], [0xa5bb5c, 246], [0x6fcc9a, 255]
+          ],
+          project: ([r, g, b]) => {
+            const yellow = 0.29031 * r + 0.70969 * g;
+            return [yellow, yellow, b + 0.02197 * (g - r)];
+          }
+        },
+        protan: {
+          axis: [1, -0.10889 / 0.89111, -0.00447 / 0.89111],
+          channel: 0,
+          samples: [
+            [0x64a791, 250], [0x339b73, 254], [0x80bc93, 255], [0x58c4aa, 254],
+            [0x74a569, 248], [0x7cd993, 255], [0x28856d, 239], [0x70b98b, 254],
+            [0x80aa69, 244], [0x54b8a9, 255]
+          ],
+          project: ([r, g, b]) => {
+            const yellow = 0.10889 * r + 0.89111 * g;
+            return [yellow, yellow, b + 0.00447 * (r - g)];
+          }
+        },
+        tritan: {
+          axis: [0.15622 / 0.88915, -0.13619 / 0.88915, 1],
+          channel: 2,
+          samples: [
+            [0x95a8ff, 74], [0xa884f5, 61], [0x8e8cea, 41], [0xbebcff, 100],
+            [0xc699ff, 55], [0x9498d8, 67], [0x99b4f6, 85], [0xab93ef, 79],
+            [0xc5aeff, 88], [0x927cd9, 48]
+          ],
+          project: ([r, g, b]) => {
+            if (7.92482 * r - 5.66475 * g - 2.26007 * b >= 0) {
+              return [
+                1.01354 * r + 0.14268 * g - 0.15622 * b,
+                -0.01181 * r + 0.87561 * g + 0.13619 * b,
+                0.07707 * r + 0.81208 * g + 0.11085 * b
+              ];
+            }
+
+            return [
+              0.93337 * r + 0.19999 * g - 0.13336 * b,
+              0.05809 * r + 0.82565 * g + 0.11626 * b,
+              -0.37923 * r + 1.13825 * g + 0.24098 * b
+            ];
+          }
+        },
+        mono: {
+          // A luminance-only approximation, with equal-luminance color pairs.
+          axis: [1, -0.2126 / 0.7152, 0],
+          channel: 0,
+          samples: [
+            [0x30a8d5, 247], [0x69bbdf, 253], [0x60c8bd, 252], [0x4098c4, 230],
+            [0x82dbeb, 255], [0x449bbe, 249], [0x58d6bc, 248], [0x77b9fb, 255]
+          ],
+          project: ([r, g, b]) => {
+            const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            return [y, y, y];
+          }
+        }
+      };
+
+      const toLinear = byte => {
+        const value = byte / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      };
+
+      const toByte = channel => {
+        const value = Math.min(1, Math.max(0, channel));
+        return Math.round(255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055));
+      };
+
+      const ink = bytes => "#" + bytes.map(byte => byte.toString(16).padStart(2, "0")).join("");
+      const decode = hex => [hex >> 16, (hex >> 8) & 255, hex & 255].map(toLinear);
+
+      const standardPair = ({ model, index, amount }) => {
+        const [base, target] = model.samples[index % model.samples.length];
+        const background = decode(base);
+        const distance = toLinear(target) - background[model.channel];
+        const noise = ((index * 17) % 31) / 30;
+        const color = part => background.map((value, i) => value + model.axis[i] * distance * part);
+        const start = noise * (1 - amount);
+        return [color(start), color(start + amount)];
+      };
+
+      // In reverse, encode a small change in a channel the viewer retains. A much
+      // larger unrelated variation along the confusion line camouflages that change.
+      // Both the original and simulated view come from exactly the same RGB values.
+      const reversePair = ({ model, index, amount }) => {
+        const spread = model === models.mono ? 0.07 : 0.24;
+        const tone = 0.43 + spread * ((index % 7) / 6 - 0.5);
+        const tint = (1 - Math.cos(Math.PI * ((index * 19) % 29) / 28)) / 2;
+        const noise = (((index * 23) % 37) / 36 - 0.5) * 0.05;
+        const shift = 0.025 + 0.95 * tint - tone;
+        const color = side => {
+          const signal = side * amount + noise;
+          const rgb = model.axis.map(value => tone + value * shift);
+
+          if (model === models.mono) {
+            const blue = 0.025 + 0.95 * (((index * 13) % 31) / 30);
+            rgb[1] -= (blue - tone) * 0.0722 / 0.7152;
+            rgb[2] = blue;
+            rgb[1] += signal * 0.082 / 0.7152;
+          } else if (model === models.tritan) {
+            rgb[0] += signal * 0.068;
+            rgb[1] -= signal * 0.022;
+          } else {
+            rgb[2] = tone * (0.82 + signal * 0.18);
+          }
+
+          return rgb;
+        };
+
+        return [color(-1), color(1)];
+      };
+
+      const makePalette = ({ model, mode, amount, simulation }) => {
+        const pair = mode === "standard" ? standardPair : reversePair;
+        return Array.from({ length: 240 }, (_, index) => {
+          return pair({ model, index, amount }).map(color => {
+            const bytes = color.map(toByte);
+            const original = bytes.map(toLinear);
+            const projected = model.project(original);
+            const result = original.map((value, i) => value + (projected[i] - value) * simulation);
+            return { original: ink(bytes), simulated: ink(result.map(toByte)) };
+          });
+        });
+      };
+
+      // Seeded packing is independent of the mask. Reducing the radius of a
+      // candidate to its available clearance fills small gaps without overlap.
+      const packDots = ({ seed, size, square }) => {
+        const dots = [];
+        const center = resolution / 2;
+        const radius = center - 24;
+        const max = 35 * size;
+        const min = 8.5 * size;
+        const gap = 3.6 * size;
+        const cell = max * 2 + gap;
+        const stride = Math.ceil(resolution / cell) + 2;
+        const grid = Array.from({ length: stride * stride }, () => []);
+        const random = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        const attempts = Math.min(1000000, Math.ceil(95000 / (size * size)));
+        for (let i = 0; i < attempts; i++) {
+          const x = center + (2 * random() - 1) * radius;
+          const y = center + (2 * random() - 1) * radius;
+          const edge = square
+            ? radius - Math.max(Math.abs(x - center), Math.abs(y - center))
+            : radius - Math.sqrt((x - center) ** 2 + (y - center) ** 2);
+          if (edge < min) {
+            continue;
+          }
+
+          let r = Math.min(edge, min + (max - min) * random());
+          const cellIndex = (Math.floor(y / cell) + 1) * stride + Math.floor(x / cell) + 1;
+          for (let row = cellIndex - stride; row <= cellIndex + stride && r >= min; row += stride) {
+            for (let column = row - 1; column <= row + 1 && r >= min; column++) {
+              for (const neighbor of grid[column]) {
+                const squared = (x - neighbor.x) ** 2 + (y - neighbor.y) ** 2;
+                if (squared < (r + gap + neighbor.r) ** 2) {
+                  r = Math.sqrt(squared) - neighbor.r - gap;
+                  if (r < min) {
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
+          if (r >= min) {
+            const dot = { x, y, r, shade: Math.floor(random() * 240) };
+            grid[cellIndex].push(dot);
+            dots.push(dot);
+          }
+        }
+
+        return dots;
+      };
+
+      // Rasterize a mask only once per content change, independently of the dots.
+      const maskSize = 512;
+      const maskCanvas = document.createElement("canvas");
+      maskCanvas.width = maskCanvas.height = maskSize;
+      const maskContext = maskCanvas.getContext("2d", { willReadFrequently: true });
+
+      const textLines = ({ text }) => {
+        const characters = Array.from(text);
+        if (characters.length <= 5) {
+          return [text];
+        }
+
+        const middle = Math.ceil(characters.length / 2);
+        const space = characters.findIndex((letter, i) => letter === " " && Math.abs(i - middle) <= 1);
+        const split = space < 0 ? middle : space;
+        return [characters.slice(0, split).join("").trim(), characters.slice(split).join("").trim()];
+      };
+
+      // Keep line breaks and prefer whole words. A single long word still
+      // needs to wrap to remain legible at the smallest available dot size.
+      const squareLines = ({ text, aspect }) => {
+        const count = Array.from(text).length;
+        const columns = Math.max(7, Math.ceil(Math.sqrt(count * 1.35 * aspect)));
+        const lines = [];
+        for (const paragraph of text.split("\n")) {
+          let line = "";
+          for (const word of paragraph.trim().split(/\s+/)) {
+            const joined = line ? line + " " + word : word;
+            if (Array.from(joined).length <= columns) {
+              line = joined;
+              continue;
+            }
+
+            if (line) {
+              lines.push(line);
+            }
+            const letters = Array.from(word);
+            while (letters.length > columns + 1) {
+              lines.push(letters.splice(0, columns).join(""));
+            }
+            line = letters.join("");
+          }
+          lines.push(line);
+        }
+        return lines;
+      };
+
+      const textMask = ({ text, onImage = false }) => {
+        const ctx = maskContext;
+        ctx.clearRect(0, 0, maskSize, maskSize);
+        ctx.save();
+        ctx.font = "900 380px Arial, 'DejaVu Sans', sans-serif";
+        ctx.letterSpacing = "13px";
+        const offset = onImage ? { top: -1, center: 0, bottom: 1 }[position.value] : 0;
+        const span = onImage ? textSize.valueAsNumber / 100 : 1;
+        const boxWidth = state.square ? 0.9 : (offset ? 0.64 : 0.82);
+        const boxHeight = state.square ? (offset ? 0.44 : 0.9) : (offset ? 0.28 : 0.42);
+        const lines = state.square ? squareLines({ text, aspect: boxWidth / boxHeight }) : textLines({ text });
+        const metrics = lines.map(line => ctx.measureText(line));
+        const width = Math.max(...metrics.map(box => box.actualBoundingBoxLeft + box.actualBoundingBoxRight));
+        const heights = metrics.map((box, i) => lines[i] ? box.actualBoundingBoxAscent + box.actualBoundingBoxDescent : 240);
+        const spacing = 64;
+        const height = heights.reduce((total, h) => total + h) + (lines.length - 1) * spacing;
+        const factor = (state.square || onImage)
+          ? maskSize * span * Math.min(boxWidth / Math.max(1, width), boxHeight / Math.max(1, height))
+          : maskSize * 0.86 / Math.max(1, Math.hypot(width, height));
+        ctx.translate(maskSize / 2, maskSize * (0.5 + offset * (state.square ? 0.25 : 0.19)));
+        ctx.scale(factor, factor);
+        ctx.lineWidth = Math.min(13, Math.min(...heights) * 0.04);
+        ctx.lineJoin = "round";
+        let top = -height / 2;
+        for (const [i, line] of lines.entries()) {
+          const box = metrics[i];
+          const x = (box.actualBoundingBoxLeft - box.actualBoundingBoxRight) / 2;
+          const y = top + box.actualBoundingBoxAscent;
+          ctx.fillText(line, x, y);
+          ctx.strokeText(line, x, y);
+          top += heights[i] + spacing;
+        }
+        ctx.restore();
+
+        const pixels = ctx.getImageData(0, 0, maskSize, maskSize).data;
+        const mask = new Uint8Array(maskSize * maskSize);
+        for (let i = 0; i < mask.length; i++) {
+          mask[i] = pixels[i * 4 + 3] >= 128;
+        }
+        // Fit about 14 dot centers across a capital letter's height.
+        const suggestedScale = Math.min(100, Math.max(20, Math.round(factor * 36) * 5));
+        return { mask, suggestedScale };
+      };
+
+      // Sobel edges followed by a short horizontal and vertical dilation. Widening
+      // the contours lets small details survive sampling at irregular dot centers.
+      const detectContours = ({ gray, cutoff }) => {
+        const w = maskSize;
+        const rows = new Uint8Array(gray.length);
+        const edges = new Uint8Array(gray.length);
+        const thickness = 6;
+        const limit = (cutoff * 700) ** 2;
+        for (let y = 1; y < w - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const i = y * w + x;
+            const dx = (gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1])
+              - (gray[i - w - 1] + 2 * gray[i - 1] + gray[i + w - 1]);
+            const dy = (gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1])
+              - (gray[i - w - 1] + 2 * gray[i - w] + gray[i - w + 1]);
+            if (dx * dx + dy * dy > limit) {
+              rows.fill(1, Math.max(i - thickness, y * w), Math.min(i + thickness + 1, (y + 1) * w));
+            }
+          }
+        }
+
+        for (let i = 0; i < rows.length; i++) {
+          if (rows[i]) {
+            for (let j = Math.max(i - thickness * w, i % w); j <= i + thickness * w && j < rows.length; j += w) {
+              edges[j] = 1;
+            }
+          }
+        }
+        return edges;
+      };
+
+      const pictureMask = ({ image, contours, inverted, cutoff, lettering }) => {
+        const ctx = maskContext;
+        const w = maskSize;
+        const extent = state.square ? Math.max : Math.hypot;
+        const factor = w * 0.92 / extent(image.naturalWidth, image.naturalHeight);
+        const width = Math.max(1, Math.round(image.naturalWidth * factor));
+        const height = Math.max(1, Math.round(image.naturalHeight * factor));
+        const left = Math.floor((w - width) / 2);
+        const top = Math.floor((w - height) / 2);
+        ctx.clearRect(0, 0, w, w);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(image, left, top, width, height);
+        const pixels = ctx.getImageData(0, 0, w, w);
+        const data = pixels.data;
+        const gray = new Uint8Array(w * w);
+        let mask = new Uint8Array(w * w);
+        gray.fill(255);
+        for (let i = 0; i < mask.length; i++) {
+          const offset = i * 4;
+          const alpha = data[offset + 3] / 255;
+          if (alpha === 0) {
+            continue;
+          }
+          const lightness = (0.2126 * data[offset] + 0.7152 * data[offset + 1] + 0.0722 * data[offset + 2]) / 255;
+          const coverage = alpha * (inverted && !contours ? lightness : 1 - lightness);
+          gray[i] = (1 - coverage) * 255;
+          mask[i] = coverage >= (inverted ? cutoff : 1 - cutoff);
+        }
+
+        if (contours) {
+          mask = detectContours({ gray, cutoff });
+          if (inverted) {
+            mask = mask.map(value => 1 - value);
+          }
+        }
+
+        for (let i = 0; i < mask.length; i++) {
+          if (lettering?.[i]) {
+            mask[i] = effect.value === "contrast" ? 1 - mask[i] : Number(effect.value === "fill");
+          }
+          const offset = i * 4;
+          const value = mask[i] ? 0 : 255;
+          data[offset] = data[offset + 1] = data[offset + 2] = value;
+          data[offset + 3] = 255;
+        }
+        ctx.putImageData(pixels, 0, 0);
+        const thumbnail = byId("thumbnail");
+        thumbnail.getContext("2d").drawImage(maskCanvas, 0, 0, thumbnail.width, thumbnail.height);
+        return mask;
+      };
+
+      const makeMask = () => {
+        const onImage = state.source === "image";
+        const input = onImage
+          ? (state.square ? squareOverlay : overlay)
+          : (state.square ? squareMessage : message);
+        const text = input.value.trim();
+        const lettering = text ? textMask({ text, onImage }) : null;
+        if (state.square && auto.checked) {
+          const limit = onImage ? 70 : 100;
+          scale.value = Math.min(limit, lettering?.suggestedScale ?? limit);
+          updateRange({ range: scale });
+        }
+
+        if (!onImage) {
+          return lettering?.mask ?? null;
+        }
+
+        if (!state.image) {
+          return null;
+        }
+
+        return pictureMask({
+          image: state.image,
+          lettering: lettering?.mask,
+          contours: method.value === "contour",
+          inverted: invert.checked,
+          cutoff: threshold.valueAsNumber / 100
+        });
+      };
+
+      // Runtime strings are embedded as well as catalogued in ./en-US.json so
+      // opening this file directly never depends on a fetch or a server.
+      const copy = {
+        "studio-counter": "{$count} / {$maximum}",
+        "studio-dot_count": "{$count} dots",
+        "studio-percent": "{$value}%",
+        "studio-standard": "Easier to see with typical color vision.",
+        "studio-reverse": "Easier to see with {$type}.",
+        "studio-text_empty": "Enter text to create a plate.",
+        "studio-image_empty": "Choose an image or drop one here.",
+        "studio-loading": "Reading image…",
+        "studio-no_shape": "No distinct shape. Try a different threshold or smaller dots.",
+        "studio-no_text": "Try a shorter message or smaller dots.",
+        "studio-upload": "Choose or drop an image",
+        "studio-image_error": "Couldn’t read that image. Try a PNG, JPEG or WebP file.",
+        "studio-export_error": "Couldn’t save the plate. Try exporting again.",
+        "studio-expand": "Expand preview",
+        "studio-exit": "Close expanded preview",
+        "studio-simulation": "{$type} simulation at {$severity}%",
+        "studio-split": "{$original}% original on the left. Simulation on the right.",
+        "studio-shuffled": "Dot positions shuffled.",
+        "studio-reset": "Plate settings reset.",
+        "studio-appearance": "{$palette} / {$theme}"
+      };
+
+      const percent = value => interpolate(copy["studio-percent"], { value });
+      const typeName = () => vision.selectedOptions[0].textContent.split(" (")[0].toLowerCase();
+
+      const paint = ({ canvas, view }) => {
+        const ctx = canvas.getContext("2d");
+        const ratio = canvas.width / resolution;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.fillStyle = state.paper;
+        ctx.fillRect(0, 0, resolution, resolution);
+        for (const dot of state.dots) {
+          ctx.fillStyle = dot.colors[view];
+          ctx.beginPath();
+          ctx.arc(dot.x, dot.y, dot.r, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      };
+
+      const showPlate = ({ error }) => {
+        const empty = byId("empty");
+        empty.textContent = error;
+        empty.hidden = !error;
+        plate.hidden = !!error || state.view === "simulated";
+        simulated.hidden = !!error || state.view === "original";
+        byId("divider").hidden = !!error || state.view !== "split";
+        byId("save-png").disabled = !!error;
+        byId("save-svg").disabled = !!error;
+        byId("shuffle").disabled = !state.mask;
+        byId("count").textContent = interpolate(copy["studio-dot_count"], {
+          count: (error ? 0 : state.dots.length).toLocaleString("en-US")
+        });
+      };
+
+      const updateDivider = () => {
+        const position = state.view === "split" ? comparison.value : 0;
+        preview.style.setProperty("--split-position", percent(position));
+        comparison.setAttribute("aria-valuetext", interpolate(copy["studio-split"], { original: position }));
+      };
+
+      let frame;
+      const render = () => {
+        frame = null;
+        const model = models[vision.value];
+        const palette = makePalette({
+          model,
+          mode: state.mode,
+          amount: strength.valueAsNumber / 100,
+          simulation: severity.valueAsNumber / 100
+        });
+        const swatch = document.querySelector(".swatch");
+        swatch.style.setProperty("--background-ink", palette[1][0].original);
+        swatch.style.setProperty("--pattern-ink", palette[1][1].original);
+        byId("mode-hint").textContent = state.mode === "standard"
+          ? copy["studio-standard"]
+          : interpolate(copy["studio-reverse"], { type: typeName() });
+        const textInput = state.square ? squareMessage : message;
+        const overlayInput = state.square ? squareOverlay : overlay;
+        byId("counter").textContent = interpolate(copy["studio-counter"], { count: textInput.value.length, maximum: textInput.maxLength });
+        byId("overlay-counter").textContent = interpolate(copy["studio-counter"], { count: overlayInput.value.length, maximum: overlayInput.maxLength });
+        byId("overlay-fields").hidden = !overlayInput.value.trim();
+        simulated.setAttribute("aria-label", interpolate(copy["studio-simulation"], { type: typeName(), severity: severity.value }));
+
+        if (!state.mask) {
+          state.mask = makeMask();
+        }
+
+        if (!state.mask) {
+          if (state.source === "image" && state.loading) {
+            return showPlate({ error: copy["studio-loading"] });
+          }
+          return showPlate({ error: state.source === "text" ? copy["studio-text_empty"] : copy["studio-image_empty"] });
+        }
+
+        // Finer default sampling keeps long words and image edges readable.
+        // This only changes global density, never the positions along a shape.
+        const length = Array.from(message.value.trim()).length;
+        const density = state.square ? 1 : (state.source === "image" ? 0.7 : Math.min(1, Math.max(0.55, 2.5 / length)));
+        const size = scale.valueAsNumber / 100 * density;
+        if (!state.dots.length || state.size !== size) {
+          state.dots = packDots({ seed: state.seed, size, square: state.square });
+          state.size = size;
+        }
+
+        let hits = 0;
+        for (const dot of state.dots) {
+          const x = Math.floor(dot.x * maskSize / resolution);
+          const y = Math.floor(dot.y * maskSize / resolution);
+          const part = state.mask[y * maskSize + x];
+          hits += part;
+          dot.colors = palette[dot.shade][part];
+        }
+
+        if (hits === 0 || hits === state.dots.length) {
+          return showPlate({ error: state.source === "text" ? copy["studio-no_text"] : copy["studio-no_shape"] });
+        }
+
+        state.paper = getComputedStyle(preview).backgroundColor;
+        // Draw at the actual device resolution. Scaling down a large canvas
+        // via CSS can drop thin gaps or give small circles jagged edges.
+        const pixels = Math.max(1, Math.round(artwork.getBoundingClientRect().width * window.devicePixelRatio));
+        for (const canvas of [plate, simulated]) {
+          if (canvas.width !== pixels) {
+            canvas.width = canvas.height = pixels;
+          }
+        }
+        if (state.view !== "simulated") {
+          paint({ canvas: plate, view: "original" });
+        }
+        if (state.view !== "original") {
+          paint({ canvas: simulated, view: "simulated" });
+        }
+
+        showPlate({ error: "" });
+      };
+
+      const refresh = ({ mask = false, dots = false } = {}) => {
+        if (mask) {
+          state.mask = null;
+        }
+        if (dots) {
+          state.dots = [];
+        }
+        frame ??= requestAnimationFrame(render);
+      };
+
+      const chooseView = ({ view }) => {
+        state.view = view;
+        for (const button of preview.querySelectorAll("[data-view]")) {
+          button.setAttribute("aria-pressed", button.dataset.view === view);
+        }
+        byId("live").hidden = view !== "original";
+        byId("severity-field").hidden = view === "original";
+        updateDivider();
+        refresh();
+      };
+
+      const chooseMode = ({ mode }) => {
+        state.mode = mode;
+        for (const button of settings.querySelectorAll("[data-mode]")) {
+          button.setAttribute("aria-pressed", button.dataset.mode === mode);
+        }
+        refresh();
+      };
+
+      const chooseSource = ({ tab }) => {
+        state.source = tab === textTab ? "text" : "image";
+        for (const button of [textTab, imageTab]) {
+          const selected = button === tab;
+          button.setAttribute("aria-selected", selected);
+          button.tabIndex = selected ? 0 : -1;
+          byId(button.getAttribute("aria-controls")).hidden = !selected;
+        }
+        refresh({ mask: true });
+      };
+
+      for (const tab of [textTab, imageTab]) {
+        tab.addEventListener("click", () => chooseSource({ tab }));
+        tab.addEventListener("keydown", event => {
+          const other = tab === textTab ? imageTab : textTab;
+          const next = { ArrowLeft: other, ArrowRight: other, Home: textTab, End: imageTab }[event.key];
+          if (next) {
+            event.preventDefault();
+            chooseSource({ tab: next });
+            next.focus();
+          }
+        });
+      }
+
+      for (const button of settings.querySelectorAll("[data-mode]")) {
+        button.addEventListener("click", () => chooseMode({ mode: button.dataset.mode }));
+      }
+
+      for (const button of preview.querySelectorAll("[data-view]")) {
+        button.addEventListener("click", () => chooseView({ view: button.dataset.view }));
+      }
+
+      const updateRange = ({ range }) => {
+        const fraction = (range.valueAsNumber - Number(range.min)) / (Number(range.max) - Number(range.min));
+        range.style.setProperty("--fill", Math.round(range.clientWidth * fraction) + "px");
+        byId(range.id + "-value").value = percent(range.value);
+        range.setAttribute("aria-valuetext", percent(range.value));
+      };
+
+      const chooseShape = ({ square }) => {
+        state.square = square;
+        for (const [short, long] of [[message, squareMessage], [overlay, squareOverlay]]) {
+          short.hidden = square;
+          long.hidden = !square;
+          // Keep longer square messages intact when visiting the circle editor.
+          if (square && !long.value) {
+            long.value = short.value;
+          } else if (!square && long.value && long.value.length <= short.maxLength) {
+            short.value = long.value;
+          }
+        }
+        byId("auto-field").hidden = !square;
+        scale.min = square ? 20 : 50;
+        scale.value = square ? state.squareScale : state.circleScale;
+        updateRange({ range: scale });
+        refresh({ dots: true, mask: true });
+      };
+
+      for (const radio of settings.querySelectorAll('[name="shape"]')) {
+        radio.addEventListener("change", () => chooseShape({ square: radio.value === "square" }));
+      }
+      auto.addEventListener("change", () => refresh({ mask: true }));
+
+      const ranges = [strength, scale, severity, threshold, textSize];
+      const resize = new ResizeObserver(entries => {
+        for (const { target } of entries) {
+          if (target === artwork) {
+            refresh();
+          } else {
+            updateRange({ range: target });
+          }
+        }
+      });
+      resize.observe(artwork);
+
+      for (const range of ranges) {
+        resize.observe(range);
+        range.addEventListener("input", () => {
+          if (range === scale) {
+            if (state.square) {
+              state.squareScale = scale.valueAsNumber;
+              auto.checked = false;
+            } else {
+              state.circleScale = scale.valueAsNumber;
+            }
+          }
+          updateRange({ range });
+          refresh({ mask: range === threshold || range === textSize, dots: range === scale });
+        });
+      }
+
+      for (const input of [message, squareMessage, overlay, squareOverlay, position, effect, method, invert]) {
+        input.addEventListener("input", () => refresh({ mask: true }));
+      }
+      for (const [short, long] of [[message, squareMessage], [overlay, squareOverlay]]) {
+        short.addEventListener("input", () => {
+          if (long.value.length <= short.maxLength) {
+            long.value = short.value;
+          }
+        });
+      }
+
+      vision.addEventListener("input", () => refresh());
+      comparison.addEventListener("input", updateDivider);
+      byId("shuffle").addEventListener("click", () => {
+        state.seed = Math.floor(Math.random() * 4294967296);
+        byId("preview-status").textContent = copy["studio-shuffled"];
+        refresh({ dots: true });
+      });
+
+      const updateImagePanel = ({ label, error = "" } = {}) => {
+        byId("file-label").textContent = label ?? copy["studio-upload"];
+        byId("image-error").textContent = error;
+        byId("image-error").hidden = !error;
+        byId("thumbnail").hidden = !state.image;
+        byId("upload-image").querySelector("svg").toggleAttribute("hidden", !!state.image);
+        byId("threshold-field").hidden = !state.image;
+      };
+
+      const loadImage = async ({ file }) => {
+        if (!file) {
+          return;
+        }
+
+        const request = ++state.imageRequest;
+        state.image = null;
+        state.mask = null;
+        state.loading = true;
+        updateImagePanel({ label: file.name });
+        showPlate({ error: copy["studio-loading"] });
+        let url;
+        try {
+          url = URL.createObjectURL(file);
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          if (request !== state.imageRequest) {
+            return;
+          }
+          if (!image.naturalWidth || !image.naturalHeight) {
+            throw new Error("Missing image dimensions");
+          }
+
+          state.image = image;
+          updateImagePanel({ label: file.name });
+          refresh({ mask: true });
+        } catch {
+          if (request === state.imageRequest) {
+            state.image = null;
+            updateImagePanel({ error: copy["studio-image_error"] });
+            refresh({ mask: true });
+          }
+        } finally {
+          if (request === state.imageRequest) {
+            state.loading = false;
+          }
+          if (url) {
+            URL.revokeObjectURL(url);
+          }
+        }
+      };
+
+      byId("upload-image").addEventListener("click", () => upload.click());
+      upload.addEventListener("change", () => {
+        void loadImage({ file: upload.files[0] });
+        upload.value = "";
+      });
+
+      document.addEventListener("dragover", event => {
+        if (event.dataTransfer.types.includes("Files")) {
+          event.preventDefault();
+          byId("upload-image").classList.add("dragging");
+        }
+      });
+
+      document.addEventListener("dragleave", event => {
+        if (!event.relatedTarget) {
+          byId("upload-image").classList.remove("dragging");
+        }
+      });
+
+      document.addEventListener("drop", event => {
+        byId("upload-image").classList.remove("dragging");
+        const file = event.dataTransfer.files[0];
+        if (file) {
+          event.preventDefault();
+          chooseSource({ tab: imageTab });
+          void loadImage({ file });
+        }
+      });
+
+      settings.addEventListener("submit", event => event.preventDefault());
+      settings.addEventListener("reset", () => {
+        // Native form values are restored after the reset event finishes.
+        requestAnimationFrame(() => {
+          state.imageRequest++;
+          state.image = null;
+          state.loading = false;
+          state.seed = 74186;
+          state.circleScale = state.squareScale = 100;
+          chooseShape({ square: false });
+          severity.value = severity.defaultValue;
+          comparison.value = comparison.defaultValue;
+          byId("save-error").hidden = true;
+          updateImagePanel();
+          chooseSource({ tab: textTab });
+          chooseMode({ mode: "standard" });
+          chooseView({ view: "original" });
+          for (const range of ranges) {
+            updateRange({ range });
+          }
+          byId("preview-status").textContent = copy["studio-reset"];
+          refresh({ mask: true, dots: true });
+        });
+      });
+
+      // Only geometric data and original colors are exported. Neither the answer
+      // nor user-supplied file data is embedded in the vector document.
+      const rasterPlate = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = resolution;
+        paint({ canvas, view: "original" });
+        return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      };
+
+      const vectorPlate = () => {
+        const parts = [
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${resolution}" height="${resolution}" viewBox="0 0 ${resolution} ${resolution}">`,
+          `<rect width="100%" height="100%" fill="${state.paper}"/>`
+        ];
+        for (const { x, y, r, colors } of state.dots) {
+          parts.push(`<circle cx="${x.toFixed(3)}" cy="${y.toFixed(3)}" r="${r.toFixed(3)}" fill="${colors.original}"/>`);
+        }
+        parts.push("</svg>");
+        return new Blob([parts.join("\n")], { type: "image/svg+xml;charset=utf-8" });
+      };
+
+      const savePlate = async ({ format }) => {
+        const error = byId("save-error");
+        error.hidden = true;
+        try {
+          if (frame !== null) {
+            cancelAnimationFrame(frame);
+            render();
+          }
+          if (byId("save-png").disabled) {
+            return;
+          }
+
+          const filename = ["ishihara", vision.value, state.mode].join("-") + "." + format;
+          const blob = format === "svg" ? vectorPlate() : await rasterPlate();
+          if (!blob) {
+            throw new Error("Could not encode the plate");
+          }
+
+          const link = document.createElement("a");
+          const url = URL.createObjectURL(blob);
+          link.href = url;
+          link.download = filename;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+        } catch {
+          error.hidden = false;
+          error.textContent = copy["studio-export_error"];
+        }
+      };
+
+      for (const format of ["png", "svg"]) {
+        byId("save-" + format).addEventListener("click", () => {
+          void savePlate({ format });
+        });
+      }
+
+      const expand = byId("expand-view");
+      const updateExpandButton = () => {
+        const label = large.open ? copy["studio-exit"] : copy["studio-expand"];
+        expand.title = label;
+        expand.setAttribute("aria-label", label);
+        expand.querySelector("use").setAttribute("href", large.open ? "#close" : "#expand");
+        expand.focus({ preventScroll: true });
+      };
+
+      expand.addEventListener("click", () => {
+        if (large.open) {
+          return large.close();
+        }
+        large.append(preview);
+        large.showModal();
+        updateExpandButton();
+      });
+
+      large.addEventListener("close", () => {
+        settings.before(preview);
+        updateExpandButton();
+      });
+
+      for (const button of document.querySelectorAll("[data-dialog]")) {
+        const dialog = byId(button.dataset.dialog);
+        button.addEventListener("click", () => dialog.showModal());
+        dialog.addEventListener("click", event => {
+          if (event.target === dialog) {
+            const bounds = dialog.getBoundingClientRect();
+            if (
+              event.clientX < bounds.left || event.clientX > bounds.right
+              || event.clientY < bounds.top || event.clientY > bounds.bottom
+            ) {
+              dialog.close();
+            }
+          }
+        });
+      }
+
+      for (const select of document.querySelectorAll("[data-preference]")) {
+        const name = select.dataset.preference;
+        select.value = document.documentElement.getAttribute("data-" + name);
+        select.addEventListener("change", () => {
+          const options = appearance[name];
+          const value = options.includes(select.value) ? select.value : options[0];
+          select.value = value;
+          document.documentElement.setAttribute("data-" + name, value);
+          try {
+            localStorage.setItem("d4rk-styleguide-" + name, value);
+          } catch {
+            // Appearance still works for the current page.
+          }
+          byId("appearance-status").textContent = interpolate(copy["studio-appearance"], {
+            palette: byId("theme-selector").selectedOptions[0].textContent,
+            theme: byId("mode-selector").selectedOptions[0].textContent
+          });
+          refresh();
+        });
+      }
+
+      render();
+
+    </script>
+  </body>
+</html>
