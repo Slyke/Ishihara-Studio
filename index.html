@@ -8,6 +8,7 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='10' r='7' fill='%2398d27c'/%3E%3Ccircle cx='24' cy='12' r='5' fill='%23ff9369'/%3E%3Ccircle cx='19' cy='24' r='7' fill='%2366ad84'/%3E%3Ccircle cx='6' cy='22' r='4' fill='%23f5588a'/%3E%3C/svg%3E" />
     <script>
       // Restore only known appearance values before the first paint, including on file://.
+      const presetParams = new URLSearchParams(location.search);
       const appearance = {
         palette: ["d4rk", "terminal", "bubbly", "paper", "ocean", "retro", "professional", "reference", "contrast", "tron"],
         theme: ["dark", "light"],
@@ -30,6 +31,13 @@
         }
       } catch {
         // Local storage can be disabled. The HTML defaults still work.
+      }
+      // A preset overrides saved appearance only for this visit.
+      for (const [name, options] of Object.entries(appearance)) {
+        const value = presetParams.get(name);
+        if (options.includes(value)) {
+          document.documentElement.setAttribute(`data-${name}`, value);
+        }
       }
     </script>
     <style>
@@ -926,6 +934,16 @@
         border-bottom-width: 0.24rem;
       }
 
+      .modes button { font-size: 0.875rem; padding-inline: 0.3rem; gap: 0.35rem; }
+      .modes svg { width: 1.05rem; height: 1.05rem; }
+      .strengths { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-4); }
+      .strengths .field { grid-template-rows: 1fr auto; }
+      .strengths .row { flex-wrap: wrap; gap: var(--space-1); }
+      .strengths:has(#strength2-field:not([hidden])) .caption { letter-spacing: 0.05em; }
+      @container (max-width: 67rem) {
+        .modes svg { display: none; }
+      }
+
       button:is([aria-selected="true"], [aria-pressed="true"]) {
         background-color: var(--color-mid-fill);
         border-color: var(--color-mid-border);
@@ -964,7 +982,7 @@
       }
 
       .entry, .vision-select { position: relative; }
-      #message { font-size: 1.15rem; font-weight: 700; padding-right: 5rem; }
+      #message, #message2 { font-size: 1.15rem; font-weight: 700; padding-right: 5rem; }
       input::placeholder, textarea::placeholder { font-weight: 400; color: var(--color-text-faint); }
 
       .entry textarea {
@@ -1220,6 +1238,9 @@
       dialog p { font-size: 0.92rem; color: var(--color-text-muted); }
       dialog p + h3, dialog p + p { margin-top: var(--space-4); }
       #preferences { max-width: 29rem; }
+      #preset-url { margin-block: 1rem; resize: vertical; overflow-wrap: anywhere; }
+      #copy-status { color: var(--color-text-muted); font-size: 0.85rem; }
+      #copy-link { flex-shrink: 0; }
       .appearance-controls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-3); }
       #preferences > .field { margin-top: var(--space-4); }
 
@@ -1331,6 +1352,9 @@
         <circle cx="12" cy="12" r="9.5" />
         <path d="M9 9a3 3 0 1 1 4.6 2.55c-1.1.63-1.6 1.1-1.6 2.45m0 3h.01" />
       </symbol>
+      <symbol id="link-icon" viewBox="0 0 24 24">
+        <path d="m9 15 6-6M10 6l2-2a5.66 5.66 0 0 1 8 8l-2 2M6 10l-2 2a5.66 5.66 0 0 0 8 8l2-2" />
+      </symbol>
       <symbol id="palette" viewBox="0 0 24 24">
         <path d="M12 2a10 10 0 1 0 0 20c2.6 0 3.9-2 2.6-4.1-.9-1.5-.2-3 1.6-3H18c2.3 0 4-1.6 4-4C22 5.9 17.3 2 12 2Z" />
         <g stroke-width="3.1"><path d="M7 10h.01m4-3h.01M16 8h.01M6.5 15h.01" /></g>
@@ -1403,6 +1427,9 @@
           <button class="quiet" data-dialog="guide" title="How it works" aria-label="How it works">
             <svg aria-hidden="true"><use href="#help" /></svg><span>How it works</span>
           </button>
+          <button class="quiet" data-dialog="preset" title="Preset link" aria-label="Preset link">
+            <svg aria-hidden="true"><use href="#link-icon" /></svg><span>Preset link</span>
+          </button>
           <button class="icon" data-dialog="preferences" title="Appearance" aria-label="Appearance">
             <svg aria-hidden="true"><use href="#palette" /></svg>
           </button>
@@ -1467,6 +1494,21 @@
               <label class="check"><input name="shape" type="radio" value="circle" checked />Circle</label>
               <label class="check"><input name="shape" type="radio" value="square" />Square</label>
             </div>
+          </div>
+          <div class="field">
+            <span class="caption" id="mode-heading">Plate mode</span>
+            <div class="choices modes" role="group" aria-labelledby="mode-heading" aria-describedby="mode-hint">
+              <button type="button" data-mode="standard" aria-pressed="true">
+                <svg aria-hidden="true"><use href="#eye" /></svg>Standard
+              </button>
+              <button type="button" data-mode="reverse" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#reverse" /></svg>Reverse
+              </button>
+              <button type="button" data-mode="dual" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#simulation" /></svg>Dual
+              </button>
+            </div>
+            <p class="hint" id="mode-hint"></p>
           </div>
           <div class="group">
             <span class="caption" id="content-heading">Content</span>
@@ -1537,17 +1579,13 @@
               <p class="error" id="image-error" role="alert" hidden></p>
             </div>
           </div>
-          <div class="field">
-            <span class="caption" id="mode-heading">Plate mode</span>
-            <div class="choices" role="group" aria-labelledby="mode-heading" aria-describedby="mode-hint">
-              <button type="button" data-mode="standard" aria-pressed="true">
-                <svg aria-hidden="true"><use href="#eye" /></svg>Standard
-              </button>
-              <button type="button" data-mode="reverse" aria-pressed="false">
-                <svg aria-hidden="true"><use href="#reverse" /></svg>Reverse
-              </button>
+          <div class="field" id="second-field" hidden>
+            <span class="caption" id="second-heading">Second message</span>
+            <div class="entry">
+              <input id="message2" type="text" value="16" maxlength="8" placeholder="Second message" aria-labelledby="second-heading" autocomplete="off" spellcheck="false" />
+              <textarea id="square-message2" rows="3" maxlength="144" placeholder="Second message" aria-labelledby="second-heading" autocomplete="off" spellcheck="false" hidden></textarea>
+              <span id="counter2" class="counter" aria-hidden="true"></span>
             </div>
-            <p class="hint" id="mode-hint"></p>
           </div>
           <div class="field">
             <label class="caption" for="vision">Color blindness type</label>
@@ -1561,12 +1599,21 @@
               </select>
             </div>
           </div>
-          <div class="field">
-            <div class="row">
-              <label class="caption" for="strength">Pattern strength</label>
-              <output for="strength" id="strength-value"></output>
+          <div class="strengths">
+            <div class="field">
+              <div class="row">
+                <label class="caption" id="strength-label" for="strength">Pattern strength</label>
+                <output for="strength" id="strength-value"></output>
+              </div>
+              <input type="range" min="0" max="100" value="85" id="strength" />
             </div>
-            <input type="range" min="0" max="100" value="85" id="strength" />
+            <div class="field" id="strength2-field" hidden>
+              <div class="row">
+                <label class="caption" for="strength2">Second strength</label>
+                <output for="strength2" id="strength2-value"></output>
+              </div>
+              <input type="range" min="0" max="100" value="85" id="strength2" />
+            </div>
           </div>
           <div class="field">
             <div class="row">
@@ -1593,6 +1640,19 @@
       </footer>
     </main>
     <dialog id="large" aria-label="Expanded preview"></dialog>
+    <dialog id="preset" aria-labelledby="preset-heading">
+      <form class="row" method="dialog">
+        <h2 id="preset-heading">Preset link</h2>
+        <button class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#close" /></svg></button>
+      </form>
+      <p>Anyone with this link can read the messages and settings. To hide the answers, share a PNG or SVG instead.</p>
+      <p id="preset-image-note" hidden>Images stay on your device. Choose the same image after opening this link.</p>
+      <textarea id="preset-url" aria-label="Preset URL" rows="6" readonly spellcheck="false"></textarea>
+      <div class="row">
+        <span role="status" id="copy-status"></span>
+        <button type="button" class="primary" id="copy-link"><svg aria-hidden="true"><use href="#link-icon" /></svg>Copy link</button>
+      </div>
+    </dialog>
     <dialog id="guide" aria-labelledby="guide-heading">
       <form class="row" method="dialog">
         <h2 id="guide-heading">How it works</h2>
@@ -1605,6 +1665,7 @@
       <p>Add text to place letters over the image. Contrast swaps the colors under each letter. Fill adds solid letters. Cut out removes them from a filled shape.</p>
       <h3>Choose who sees it</h3>
       <p>Standard uses colors that look similar with the selected type of color blindness. Reverse uses distracting colors that fade in the simulation, leaving a subtler pattern. Try lowering pattern strength if the shape is too obvious.</p>
+      <p>Dual combines two messages in the same dots. Enter the first for typical vision and the second for the selected vision type. Compare Original and Simulated at full severity. Adjust each strength independently.</p>
       <h3>Check the effect</h3>
       <p>Simulated approximates the selected vision type. Adjust severity from 0% (original) to 100% (full simulation). In Split, drag the divider to compare the original on the left with the simulation on the right.</p>
       <p>Shuffle changes the dots. Expand the preview to hide the settings. Both PNG and SVG save the original plate, including the current background.</p>
@@ -1739,8 +1800,15 @@
       const resolution = 2048;
       const message = byId("message");
       const squareMessage = byId("square-message");
+      const message2 = byId("message2");
+      const squareMessage2 = byId("square-message2");
       const overlay = byId("overlay");
       const squareOverlay = byId("square-overlay");
+      const editors = [
+        { short: message, long: squareMessage, counter: byId("counter") },
+        { short: message2, long: squareMessage2, counter: byId("counter2") },
+        { short: overlay, long: squareOverlay, counter: byId("overlay-counter") }
+      ];
       const textSize = byId("text-size");
       const position = byId("position");
       const effect = byId("effect");
@@ -1748,6 +1816,7 @@
       const vision = byId("vision");
       const scale = byId("scale");
       const strength = byId("strength");
+      const strength2 = byId("strength2");
       const severity = byId("severity");
       const comparison = byId("comparison");
       const threshold = byId("threshold");
@@ -1864,17 +1933,18 @@
         return [color(start), color(start + amount)];
       };
 
-      // In reverse, encode a small change in a channel the viewer retains. A much
-      // larger unrelated variation along the confusion line camouflages that change.
-      // Both the original and simulated view come from exactly the same RGB values.
-      const reversePair = ({ model, index, amount }) => {
+      // Reverse uses random variation along a confusion line to camouflage
+      // a smaller signal that survives projection. In Dual, the first message
+      // steers that variation toward one end of the line or the other.
+      const layeredColors = ({ model, index, mode, amount, secondAmount }) => {
         const spread = model === models.mono ? 0.07 : 0.24;
         const tone = 0.43 + spread * ((index % 7) / 6 - 0.5);
         const tint = (1 - Math.cos(Math.PI * ((index * 19) % 29) / 28)) / 2;
         const noise = (((index * 23) % 37) / 36 - 0.5) * 0.05;
-        const shift = 0.025 + 0.95 * tint - tone;
-        const color = side => {
-          const signal = side * amount + noise;
+        const color = ({ first, second }) => {
+          const bias = mode === "dual" ? amount * 0.8 : 0;
+          const shift = 0.025 + 0.95 * (tint * (1 - bias) + first * bias) - tone;
+          const signal = second * (mode === "dual" ? secondAmount : amount) + noise;
           const rgb = model.axis.map(value => tone + value * shift);
 
           if (model === models.mono) {
@@ -1886,19 +1956,29 @@
             rgb[0] += signal * 0.068;
             rgb[1] -= signal * 0.022;
           } else {
-            rgb[2] = tone * (0.82 + signal * 0.18);
+            // Preserve the blue component of the confusion line. Replacing
+            // it would leak a faint copy of the first message after projection.
+            rgb[2] += tone * (signal - 1) * 0.18;
           }
 
           return rgb;
         };
 
-        return [color(-1), color(1)];
+        if (mode === "reverse") {
+          return [color({ first: 0, second: -1 }), color({ first: 0, second: 1 })];
+        }
+        // Bit 0 selects the first message and bit 1 the second. This includes
+        // a distinct fourth color for dots inside both masks.
+        return [
+          color({ first: 0, second: -1 }), color({ first: 1, second: -1 }),
+          color({ first: 0, second: 1 }), color({ first: 1, second: 1 })
+        ];
       };
 
-      const makePalette = ({ model, mode, amount, simulation }) => {
-        const pair = mode === "standard" ? standardPair : reversePair;
+      const makePalette = ({ model, mode, amount, secondAmount, simulation }) => {
+        const colors = mode === "standard" ? standardPair : layeredColors;
         return Array.from({ length: 240 }, (_, index) => {
-          return pair({ model, index, amount }).map(color => {
+          return colors({ model, index, mode, amount, secondAmount }).map(color => {
             const bytes = color.map(toByte);
             const original = bytes.map(toLinear);
             const projected = model.project(original);
@@ -2137,32 +2217,39 @@
 
       const makeMask = () => {
         const onImage = state.source === "image";
+        if (onImage && !state.image) {
+          return null;
+        }
         const input = onImage
           ? (state.square ? squareOverlay : overlay)
           : (state.square ? squareMessage : message);
         const text = input.value.trim();
         const lettering = text ? textMask({ text, onImage }) : null;
+        const secondText = (state.square ? squareMessage2 : message2).value.trim();
+        const second = (state.mode === "dual" && secondText) ? textMask({ text: secondText }) : null;
         if (state.square && auto.checked) {
           const limit = onImage ? 70 : 100;
-          scale.value = Math.min(limit, lettering?.suggestedScale ?? limit);
+          scale.value = Math.min(limit, lettering?.suggestedScale ?? limit, second?.suggestedScale ?? limit);
           updateRange({ range: scale });
         }
 
-        if (!onImage) {
-          return lettering?.mask ?? null;
+        let mask = lettering?.mask ?? null;
+        if (onImage) {
+          mask = pictureMask({
+            image: state.image,
+            lettering: lettering?.mask,
+            contours: method.value === "contour",
+            inverted: invert.checked,
+            cutoff: threshold.valueAsNumber / 100
+          });
         }
 
-        if (!state.image) {
-          return null;
+        if (mask && second) {
+          for (let i = 0; i < mask.length; i++) {
+            mask[i] |= second.mask[i] << 1;
+          }
         }
-
-        return pictureMask({
-          image: state.image,
-          lettering: lettering?.mask,
-          contours: method.value === "contour",
-          inverted: invert.checked,
-          cutoff: threshold.valueAsNumber / 100
-        });
+        return mask;
       };
 
       // Runtime strings are embedded as well as catalogued in ./en-US.json so
@@ -2172,7 +2259,17 @@
         "studio-dot_count": "{$count} dots",
         "studio-percent": "{$value}%",
         "studio-standard": "Easier to see with typical color vision.",
+        "studio-content-label": "Content",
+        "studio-pattern_strength-label": "Pattern strength",
         "studio-reverse": "Easier to see with {$type}.",
+        "studio-dual": "Switch views to read each message.",
+        "studio-first": "First · typical vision",
+        "studio-second": "Second · {$type}",
+        "studio-first_strength": "First strength",
+        "studio-second_empty": "Enter a second message for the selected vision type.",
+        "studio-no_second": "Try a shorter second message or smaller dots.",
+        "studio-copied": "Link copied.",
+        "studio-copy_manual": "Link selected. Use your device’s Copy command.",
         "studio-text_empty": "Enter text to create a plate.",
         "studio-image_empty": "Choose an image or drop one here.",
         "studio-loading": "Reading image…",
@@ -2236,19 +2333,20 @@
           model,
           mode: state.mode,
           amount: strength.valueAsNumber / 100,
+          secondAmount: strength2.valueAsNumber / 100,
           simulation: severity.valueAsNumber / 100
         });
         const swatch = document.querySelector(".swatch");
         swatch.style.setProperty("--background-ink", palette[1][0].original);
         swatch.style.setProperty("--pattern-ink", palette[1][1].original);
-        byId("mode-hint").textContent = state.mode === "standard"
-          ? copy["studio-standard"]
-          : interpolate(copy["studio-reverse"], { type: typeName() });
-        const textInput = state.square ? squareMessage : message;
-        const overlayInput = state.square ? squareOverlay : overlay;
-        byId("counter").textContent = interpolate(copy["studio-counter"], { count: textInput.value.length, maximum: textInput.maxLength });
-        byId("overlay-counter").textContent = interpolate(copy["studio-counter"], { count: overlayInput.value.length, maximum: overlayInput.maxLength });
-        byId("overlay-fields").hidden = !overlayInput.value.trim();
+        const dual = state.mode === "dual";
+        byId("mode-hint").textContent = interpolate(copy["studio-" + state.mode], { type: typeName() });
+        byId("second-heading").textContent = interpolate(copy["studio-second"], { type: typeName() });
+        for (const { short, long, counter } of editors) {
+          const input = state.square ? long : short;
+          counter.textContent = interpolate(copy["studio-counter"], { count: input.value.length, maximum: input.maxLength });
+        }
+        byId("overlay-fields").hidden = !(state.square ? squareOverlay : overlay).value.trim();
         simulated.setAttribute("aria-label", interpolate(copy["studio-simulation"], { type: typeName(), severity: severity.value }));
 
         if (!state.mask) {
@@ -2264,8 +2362,10 @@
 
         // Finer default sampling keeps long words and image edges readable.
         // This only changes global density, never the positions along a shape.
-        const length = Array.from(message.value.trim()).length;
-        const density = state.square ? 1 : (state.source === "image" ? 0.7 : Math.min(1, Math.max(0.55, 2.5 / length)));
+        const firstLength = state.source === "text" ? Array.from(message.value.trim()).length : 0;
+        const secondLength = dual ? Array.from(message2.value.trim()).length : 0;
+        const limit = state.source === "image" ? 0.7 : 1;
+        const density = state.square ? 1 : Math.min(limit, Math.max(0.55, 2.5 / Math.max(1, firstLength, secondLength)));
         const size = scale.valueAsNumber / 100 * density;
         if (!state.dots.length || state.size !== size) {
           state.dots = packDots({ seed: state.seed, size, square: state.square });
@@ -2273,16 +2373,22 @@
         }
 
         let hits = 0;
+        let secondHits = 0;
         for (const dot of state.dots) {
           const x = Math.floor(dot.x * maskSize / resolution);
           const y = Math.floor(dot.y * maskSize / resolution);
           const part = state.mask[y * maskSize + x];
-          hits += part;
+          hits += part & 1;
+          secondHits += part >> 1;
           dot.colors = palette[dot.shade][part];
         }
 
         if (hits === 0 || hits === state.dots.length) {
           return showPlate({ error: state.source === "text" ? copy["studio-no_text"] : copy["studio-no_shape"] });
+        }
+        if (dual && (secondHits === 0 || secondHits === state.dots.length)) {
+          const hasText = (state.square ? squareMessage2 : message2).value.trim();
+          return showPlate({ error: hasText ? copy["studio-no_second"] : copy["studio-second_empty"] });
         }
 
         state.paper = getComputedStyle(preview).backgroundColor;
@@ -2327,10 +2433,15 @@
 
       const chooseMode = ({ mode }) => {
         state.mode = mode;
+        const dual = mode === "dual";
+        byId("second-field").hidden = !dual;
+        byId("strength2-field").hidden = !dual;
+        byId("content-heading").textContent = dual ? copy["studio-first"] : copy["studio-content-label"];
+        byId("strength-label").textContent = dual ? copy["studio-first_strength"] : copy["studio-pattern_strength-label"];
         for (const button of settings.querySelectorAll("[data-mode]")) {
           button.setAttribute("aria-pressed", button.dataset.mode === mode);
         }
-        refresh();
+        refresh({ mask: true });
       };
 
       const chooseSource = ({ tab }) => {
@@ -2374,7 +2485,8 @@
 
       const chooseShape = ({ square }) => {
         state.square = square;
-        for (const [short, long] of [[message, squareMessage], [overlay, squareOverlay]]) {
+        settings.elements.shape.value = square ? "square" : "circle";
+        for (const { short, long } of editors) {
           short.hidden = square;
           long.hidden = !square;
           // Keep longer square messages intact when visiting the circle editor.
@@ -2396,7 +2508,7 @@
       }
       auto.addEventListener("change", () => refresh({ mask: true }));
 
-      const ranges = [strength, scale, severity, threshold, textSize];
+      const ranges = [strength, strength2, scale, severity, threshold, textSize];
       const resize = new ResizeObserver(entries => {
         for (const { target } of entries) {
           if (target === artwork) {
@@ -2424,14 +2536,16 @@
         });
       }
 
-      for (const input of [message, squareMessage, overlay, squareOverlay, position, effect, method, invert]) {
+      for (const input of [position, effect, method, invert]) {
         input.addEventListener("input", () => refresh({ mask: true }));
       }
-      for (const [short, long] of [[message, squareMessage], [overlay, squareOverlay]]) {
+      for (const { short, long } of editors) {
+        long.addEventListener("input", () => refresh({ mask: true }));
         short.addEventListener("input", () => {
           if (long.value.length <= short.maxLength) {
             long.value = short.value;
           }
+          refresh({ mask: true });
         });
       }
 
@@ -2668,8 +2782,147 @@
         });
       }
 
-      render();
+      // Links include only settings used by this plate, never inactive text
+      // fields, file paths, image data or unrelated incoming URL parameters.
+      const presetLink = () => {
+        const url = new URL(location.protocol === "file:" ? "https://slyke.github.io/Ishihara-Studio/" : location.href);
+        url.search = "";
+        url.hash = "";
+        const params = url.searchParams;
+        params.set("mode", state.mode);
+        params.set("shape", state.square ? "square" : "circle");
+        if (state.source === "image") {
+          params.set("source", "image");
+          params.set("method", method.value);
+          params.set("threshold", threshold.value);
+          params.set("invert", invert.checked ? "1" : "0");
+          const caption = (state.square ? squareOverlay : overlay).value;
+          if (caption) {
+            params.set("overlay", caption);
+            params.set("position", position.value);
+            params.set("effect", effect.value);
+            params.set("textSize", textSize.value);
+          }
+        } else {
+          params.set("text", (state.square ? squareMessage : message).value);
+        }
+        if (state.mode === "dual") {
+          params.set("text2", (state.square ? squareMessage2 : message2).value);
+          params.set("strength2", strength2.value);
+        }
 
+        params.set("vision", vision.value);
+        params.set("strength", strength.value);
+        params.set("scale", (state.square && auto.checked) ? "auto" : scale.value);
+        params.set("seed", state.seed);
+        params.set("view", state.view);
+        params.set("severity", severity.value);
+        if (state.view === "split") {
+          params.set("split", comparison.value);
+        }
+        for (const name of Object.keys(appearance)) {
+          params.set(name, document.documentElement.getAttribute("data-" + name));
+        }
+        return url.href;
+      };
+
+      const presetUrl = byId("preset-url");
+      const copyStatus = byId("copy-status");
+      const copyLink = async () => {
+        try {
+          await navigator.clipboard.writeText(presetUrl.value);
+          copyStatus.textContent = copy["studio-copied"];
+        } catch {
+          presetUrl.focus();
+          presetUrl.select();
+          copyStatus.textContent = copy["studio-copy_manual"];
+        }
+      };
+
+      byId("copy-link").addEventListener("click", () => void copyLink());
+      document.querySelector('[data-dialog="preset"]').addEventListener("click", () => {
+        presetUrl.value = presetLink();
+        byId("preset-image-note").hidden = state.source !== "image";
+        copyStatus.textContent = "";
+      });
+
+      const loadPreset = ({ params }) => {
+        const sourceImage = params.get("source") === "image";
+        const mode = params.get("mode") ?? (params.has("text2") ? "dual" : "standard");
+        const view = params.get("view");
+        const validMode = Array.from(settings.querySelectorAll("[data-mode]")).some(button => button.dataset.mode === mode);
+        const validView = Array.from(preview.querySelectorAll("[data-view]")).some(button => button.dataset.view === view);
+        const text = params.get("text");
+        const second = params.get("text2");
+        const caption = params.get("overlay");
+        const content = [sourceImage ? caption : text, mode === "dual" ? second : null];
+        const needsSquare = content.some(value => value && (value.length > message.maxLength || /[\r\n]/.test(value)));
+        const square = params.has("shape") ? params.get("shape") === "square" : needsSquare;
+
+        chooseShape({ square });
+        chooseMode({ mode: validMode ? mode : "standard" });
+        chooseSource({ tab: sourceImage ? imageTab : textTab });
+
+        for (const [input, value] of [
+          [square ? squareMessage : message, text],
+          [square ? squareMessage2 : message2, second],
+          [square ? squareOverlay : overlay, caption]
+        ]) {
+          if (value !== null) {
+            const lines = value.replace(/\r\n?/g, "\n");
+            const normalized = square ? lines : lines.replaceAll("\n", " ");
+            input.value = normalized.slice(0, input.maxLength).replace(/[\uD800-\uDBFF]$/, "");
+          }
+        }
+
+        const type = (params.get("vision") ?? params.get("type"))?.toLowerCase();
+        for (const option of vision.options) {
+          if (type === option.value || type === option.textContent.split(" (")[0].toLowerCase()) {
+            vision.value = option.value;
+          }
+        }
+        for (const select of [method, position, effect]) {
+          const value = params.get(select.id);
+          if (Array.from(select.options).some(option => option.value === value)) {
+            select.value = value;
+          }
+        }
+        invert.checked = ["1", "true"].includes(params.get("invert"));
+
+        // Let each native slider apply its own bounds and step size.
+        for (const [key, range] of [
+          ["strength", strength], ["strength2", strength2], ["scale", scale],
+          ["severity", severity], ["split", comparison], ["threshold", threshold], ["textSize", textSize]
+        ]) {
+          const raw = params.get(key);
+          if (!raw?.trim() || !Number.isFinite(Number(raw))) {
+            continue;
+          }
+          range.valueAsNumber = Number(raw);
+          if (range === scale) {
+            if (square) {
+              auto.checked = false;
+              state.squareScale = scale.valueAsNumber;
+            } else {
+              state.circleScale = scale.valueAsNumber;
+            }
+          }
+        }
+        const seed = params.get("seed");
+        if (seed && /^\d+$/.test(seed) && Number(seed) <= 0xffffffff) {
+          state.seed = Number(seed);
+        }
+        for (const range of ranges) {
+          updateRange({ range });
+        }
+        chooseView({ view: validView ? view : "original" });
+      };
+
+      if (presetParams.size) {
+        loadPreset({ params: presetParams });
+      } else {
+        render();
+      }
     </script>
   </body>
 </html>
